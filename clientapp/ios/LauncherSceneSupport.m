@@ -104,6 +104,55 @@ static void updateSceneGeometry(UIWindowScene * scene)
 	readingSceneGeometry = NO;
 }
 
+// Geometry log for checking the launcher layout on devices like iPhone Duo,
+// written to Documents/launcher-geometry.txt (visible in the Files app)
+static void logLauncherGeometry(NSString * reason)
+{
+	NSMutableString * text = [NSMutableString stringWithFormat:@"%@ %@\n", [NSDate date], reason];
+	readingSceneGeometry = YES; // raw values, without the bounds override
+	UIWindow * window = qtMainWindow;
+	UIWindowScene * scene = window.windowScene;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	for (UIScreen * screen in UIScreen.screens)
+		[text appendFormat:@"  screen %p%@ bounds %@ appFrame %@ native %@ scale %.2f\n", screen, screen == UIScreen.mainScreen ? @" main" : @"",
+			NSStringFromCGRect(screen.bounds), NSStringFromCGRect(screen.applicationFrame), NSStringFromCGRect(screen.nativeBounds), screen.nativeScale];
+#pragma clang diagnostic pop
+	if (scene)
+		[text appendFormat:@"  scene screen %p bounds %@ orientation %ld\n", scene.screen, NSStringFromCGRect(scene.coordinateSpace.bounds), (long)scene.effectiveGeometry.interfaceOrientation];
+	if (window)
+	{
+		[text appendFormat:@"  window frame %@ hidden %d key %d safe %@\n", NSStringFromCGRect(window.frame), window.hidden, window.isKeyWindow, NSStringFromUIEdgeInsets(window.safeAreaInsets)];
+		UIView * rootView = window.rootViewController.view;
+		[text appendFormat:@"  root view %@ frame %@\n", NSStringFromClass(rootView.class), NSStringFromCGRect(rootView.frame)];
+		for (UIView * view in rootView.subviews)
+			[text appendFormat:@"    %@ frame %@ hidden %d\n", NSStringFromClass(view.class), NSStringFromCGRect(view.frame), view.hidden];
+	}
+	readingSceneGeometry = NO;
+
+	NSURL * documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+	NSURL * file = [documents URLByAppendingPathComponent:@"launcher-geometry.txt"];
+	NSFileHandle * handle = [NSFileHandle fileHandleForWritingToURL:file error:nil];
+	if (!handle)
+	{
+		[text writeToURL:file atomically:NO encoding:NSUTF8StringEncoding error:nil];
+		return;
+	}
+	[handle seekToEndOfFile];
+	[handle writeData:[text dataUsingEncoding:NSUTF8StringEncoding]];
+	[handle closeFile];
+}
+
+// also after Qt had the time to lay out again
+static void logLauncherGeometryLater(NSString * reason)
+{
+	logLauncherGeometry(reason);
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		if (launcherActive)
+			logLauncherGeometry([reason stringByAppendingString:@" +1.5s"]);
+	});
+}
+
 static void sceneGeometryChanged(UIWindowScene * scene)
 {
 	if (!launcherActive)
@@ -111,6 +160,7 @@ static void sceneGeometryChanged(UIWindowScene * scene)
 	updateSceneGeometry(scene);
 	attachQtWindowToScene(scene);
 	notifyQtAboutScreenChange(scene);
+	logLauncherGeometryLater(@"scene geometry");
 }
 
 
@@ -132,6 +182,7 @@ static void startQtMain(void)
 	NSNotification * notification = [NSNotification notificationWithName:UIApplicationDidFinishLaunchingNotification object:UIApplication.sharedApplication];
 	((void (*)(id, SEL, NSNotification *))objc_msgSend)(tracker, selector, notification);
 	qtScreensExist = YES;
+	logLauncherGeometryLater(@"Qt started");
 }
 
 // One scene delegate class serves both the launcher and the game: SDL's. UIKit remembers the
