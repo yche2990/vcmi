@@ -28,6 +28,35 @@ const char *standardPath(NSSearchPathDirectory directory) { return standardPathN
 
 namespace iOS_utils
 {
+UIWindowScene *applicationWindowScene()
+{
+	UIWindowScene *inactiveScene = nil;
+	for (UIScene *scene in UIApplication.sharedApplication.connectedScenes)
+	{
+		if (![scene isKindOfClass:UIWindowScene.class] || ![scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication])
+			continue;
+		if (scene.activationState == UISceneActivationStateForegroundActive)
+			return (UIWindowScene *)scene;
+		if (!inactiveScene)
+			inactiveScene = (UIWindowScene *)scene;
+	}
+	return inactiveScene;
+}
+
+UIViewController *rootViewController()
+{
+	UIWindowScene *scene = applicationWindowScene();
+	if (scene)
+	{
+		if (scene.keyWindow.rootViewController)
+			return scene.keyWindow.rootViewController;
+		for (UIWindow *window in scene.windows)
+			if (!window.hidden && window.rootViewController)
+				return window.rootViewController;
+	}
+	return nil;
+}
+
 const char *documentsPath() { return standardPath(NSDocumentDirectory); }
 const char *cachesPath() { return standardPath(NSCachesDirectory); }
 
@@ -66,6 +95,33 @@ bool isIPad()
 	return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad;
 }
 
+bool isRegularWidth()
+{
+	UIWindowScene *scene = applicationWindowScene();
+	if (scene)
+		return scene.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular;
+	return isIPad();
+}
+
+std::string describeScreens()
+{
+	NSMutableString *result = [NSMutableString string];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	UIScreen *mainScreen = UIScreen.mainScreen;
+	for (UIScreen *screen in UIScreen.screens)
+		[result appendFormat:@"screen %p%@: bounds %@, native %@, scale %.2f; ", screen, screen == mainScreen ? @" (main)" : @"",
+			NSStringFromCGRect(screen.bounds), NSStringFromCGRect(screen.nativeBounds), screen.nativeScale];
+#pragma clang diagnostic pop
+	UIWindowScene *scene = applicationWindowScene();
+	if (scene)
+		[result appendFormat:@"scene on screen %p: bounds %@, width class %ld, state %ld",
+			scene.screen, NSStringFromCGRect(scene.coordinateSpace.bounds), (long)scene.traitCollection.horizontalSizeClass, (long)scene.activationState];
+	else
+		[result appendString:@"no scene"];
+	return result.UTF8String;
+}
+
 bool isTestFlightBuild()
 {
 	// side-loaded builds may report the same receipt path without the file
@@ -85,7 +141,9 @@ void shareFile(const std::string & filePath)
 	NSArray *items = @[url];
 	UIActivityViewController *controller = [[UIActivityViewController alloc] initWithActivityItems:items applicationActivities:nil];
 
-	UIViewController *root = UIApplication.sharedApplication.keyWindow.rootViewController;
+	UIViewController *root = rootViewController();
+	if (!root)
+		return;
 	if (root.presentedViewController != nil)
 		[root.presentedViewController presentViewController:controller animated:YES completion:nil];
 	else

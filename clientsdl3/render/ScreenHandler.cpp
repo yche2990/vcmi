@@ -42,6 +42,7 @@
 
 #ifdef VCMI_IOS
 #	include "ios/utils.h"
+#	include "iOS_utils.h"
 #endif
 
 #include <SDL3/SDL.h>
@@ -241,7 +242,14 @@ Point ScreenHandler::getPreferredWindowResolution() const
 int ScreenHandler::getPreferredDisplayIndex() const
 {
 #ifdef VCMI_MOBILE
-	// Assuming no multiple screens on Android / ios?
+	// the game always fills the screen it is shown on, which on foldables
+	// with two displays (e.g. iPhone Duo) is not necessarily the first one
+	if (mainWindow != nullptr)
+	{
+		int result = displayIDToIndex(SDL_GetDisplayForWindow(mainWindow));
+		if (result >= 0)
+			return result;
+	}
 	return 0;
 #else
 	if (mainWindow != nullptr)
@@ -460,6 +468,10 @@ void ScreenHandler::initializeWindow()
 	// window state requested on creation, such as fullscreen, is applied asynchronously on some backends
 	SDL_SyncWindow(mainWindow);
 
+#ifdef VCMI_IOS
+	logGlobal->info("Window created: %s", iOS_utils::describeScreens());
+#endif
+
 	// create first available renderer if no preferred one is set
 	std::string preferredDriver = getPreferredRenderingDriver();
 	GpuResources::get().setRenderer(SDL_CreateRenderer(mainWindow, preferredDriver.empty() ? nullptr : preferredDriver.c_str()));
@@ -664,6 +676,10 @@ SDL_Window * ScreenHandler::createWindow()
 
 bool ScreenHandler::onScreenResize(bool keepWindowResolution)
 {
+#ifdef VCMI_IOS
+	logGlobal->info("Screen resize: %s", iOS_utils::describeScreens());
+#endif
+
 	if (keepWindowResolution)
 	{
 		// SDL reports one window change as up to two events, so the second one asks to rebuild

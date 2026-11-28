@@ -1,0 +1,218 @@
+/*
+ * LauncherSceneSupport.m, part of VCMI engine
+ *
+ * Authors: listed in file AUTHORS in main folder
+ *
+ * License: GNU General Public License v2.0 or later
+ * Full text of license available in license.txt file, in main folder
+ *
+ */
+#import "LauncherSceneSupport.h"
+
+#import <UIKit/UIKit.h>
+
+#import <objc/runtime.h>
+
+// Qt 5.15 iOS platform plugin classes, see
+// https://code.qt.io/cgit/qt/qtbase.git/tree/src/plugins/platforms/ios?h=5.15
+static NSString * const qtWindowClassName = @"QUIWindow";
+static NSString * const qtAppDelegateClassName = @"QIOSApplicationDelegate";
+
+static BOOL launcherActive;
+// Qt creates a window per screen, the first one is for its main screen and shows the launcher.
+// When it's created before the scene connects, it's attached to the scene later.
+static __weak UIWindow * qtMainWindow;
+
+static id (*originalQtWindowInitWithFrame)(id, SEL, CGRect);
+static IMP originalScreenBounds;
+static BOOL insideScreenBounds;
+
+static id sdlSceneDelegate;
+
+static UIWindowScene * applicationScene(void)
+{
+	UIWindowScene * inactiveScene = nil;
+	for (UIScene * scene in UIApplication.sharedApplication.connectedScenes)
+	{
+		if (![scene isKindOfClass:UIWindowScene.class] || ![scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication])
+			continue;
+		if (scene.activationState == UISceneActivationStateForegroundActive)
+			return (UIWindowScene *)scene;
+		if (!inactiveScene)
+			inactiveScene = (UIWindowScene *)scene;
+	}
+	return inactiveScene;
+}
+
+static void attachQtWindowToScene(UIWindowScene * scene)
+{
+	UIWindow * window = qtMainWindow;
+	if (!window)
+		return;
+
+	if (window.windowScene != scene)
+	{
+		BOOL wasShown = !window.hidden;
+		window.windowScene = scene;
+		if (wasShown)
+			[window makeKeyAndVisible];
+	}
+
+	CGRect sceneBounds = scene.coordinateSpace.bounds;
+	if (!CGRectEqualToRect(window.frame, sceneBounds))
+		window.frame = sceneBounds;
+}
+
+// Qt sizes its screen (and so the launcher layout) from UIScreen and updates it when the screen
+// mode changes. Tell it to look again after the scene geometry changed, e.g. iPhone Duo was folded.
+static void notifyQtAboutScreenChange(UIWindowScene * scene)
+{
+	if (!qtMainWindow)
+		return; // Qt's screens don't exist yet, its tracker asserts on unknown screens
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	NSArray<UIScreen *> * knownScreens = UIScreen.screens;
+	NSMutableSet<UIScreen *> * screens = [NSMutableSet setWithObject:UIScreen.mainScreen];
+#pragma clang diagnostic pop
+	if (scene.screen && [knownScreens containsObject:scene.screen])
+		[screens addObject:scene.screen];
+
+	for (UIScreen * screen in screens)
+		[NSNotificationCenter.defaultCenter postNotificationName:UIScreenModeDidChangeNotification object:screen];
+}
+
+static void sceneGeometryChanged(UIWindowScene * scene)
+{
+	if (!launcherActive)
+		return;
+	attachQtWindowToScene(scene);
+	notifyQtAboutScreenChange(scene);
+}
+
+@interface VCMILauncherSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@end
+
+@implementation VCMILauncherSceneDelegate
+
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions
+{
+	if ([scene isKindOfClass:UIWindowScene.class])
+		sceneGeometryChanged((UIWindowScene *)scene);
+}
+
+- (void)sceneDidBecomeActive:(UIScene *)scene
+{
+	if ([scene isKindOfClass:UIWindowScene.class])
+		sceneGeometryChanged((UIWindowScene *)scene);
+}
+
+- (void)windowScene:(UIWindowScene *)windowScene didUpdateEffectiveGeometry:(UIWindowSceneGeometry *)previousEffectiveGeometry API_AVAILABLE(ios(26.0))
+{
+	sceneGeometryChanged(windowScene);
+}
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
+// replaced by the method above since iOS 26
+- (void)windowScene:(UIWindowScene *)windowScene didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousCoordinateSpace interfaceOrientation:(UIInterfaceOrientation)previousInterfaceOrientation traitCollection:(UITraitCollection *)previousTraitCollection
+{
+	sceneGeometryChanged(windowScene);
+}
+#pragma clang diagnostic pop
+
+@end
+
+static UISceneConfiguration * launcherSceneConfiguration(id self, SEL _cmd, UIApplication * application, UISceneSession * session, UISceneConnectionOptions * options)
+{
+	UISceneConfiguration * configuration = [[UISceneConfiguration alloc] initWithName:@"VCMI Launcher" sessionRole:session.role];
+	configuration.delegateClass = VCMILauncherSceneDelegate.class;
+	return configuration;
+}
+
+static id qtWindowInitWithFrame(id self, SEL _cmd, CGRect frame)
+{
+	self = originalQtWindowInitWithFrame(self, _cmd, frame);
+	if (self && launcherActive && !qtMainWindow)
+	{
+		qtMainWindow = self;
+		UIWindowScene * scene = applicationScene();
+		if (scene)
+			attachQtWindowToScene(scene);
+	}
+	return self;
+}
+
+// Qt takes the screen geometry from UIScreen.bounds, but on iPhone Duo the scene can be on a
+// different display than the main screen. Report the scene size instead, while the launcher runs.
+static CGRect screenBounds(UIScreen * self, SEL _cmd)
+{
+	CGRect result = ((CGRect (*)(id, SEL))originalScreenBounds)(self, _cmd);
+	if (!launcherActive || insideScreenBounds)
+		return result;
+
+	insideScreenBounds = YES; // the scene's coordinate space may be backed by the screen itself
+	UIWindowScene * scene = applicationScene();
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	if (scene && (self == scene.screen || self == UIScreen.mainScreen))
+#pragma clang diagnostic pop
+	{
+		CGRect sceneBounds = scene.coordinateSpace.bounds;
+		if (!CGRectIsEmpty(sceneBounds))
+			result = sceneBounds;
+	}
+	insideScreenBounds = NO;
+	return result;
+}
+
+/// replaces the implementation of a method in this exact class, adding an override if it's inherited
+static IMP replaceMethod(Class cls, SEL selector, IMP replacement)
+{
+	Method method = class_getInstanceMethod(cls, selector);
+	NSCAssert(method, @"%@ doesn't respond to %@", cls, NSStringFromSelector(selector));
+	IMP original = method_getImplementation(method);
+	if (!class_addMethod(cls, selector, replacement, method_getTypeEncoding(method)))
+		method_setImplementation(method, replacement);
+	return original;
+}
+
+void installLauncherSceneSupport(void)
+{
+	Class qtWindowClass = NSClassFromString(qtWindowClassName);
+	Class qtAppDelegateClass = NSClassFromString(qtAppDelegateClassName);
+	NSCAssert(qtWindowClass && qtAppDelegateClass, @"Qt iOS platform classes not found");
+	if (!qtWindowClass || !qtAppDelegateClass)
+		return;
+
+	launcherActive = YES;
+
+	// lets UIKit know which scene delegate to use, Qt's app delegate doesn't support scenes
+	SEL configurationSelector = @selector(application:configurationForConnectingSceneSession:options:);
+	struct objc_method_description configurationMethod = protocol_getMethodDescription(@protocol(UIApplicationDelegate), configurationSelector, NO, YES);
+	class_addMethod(qtAppDelegateClass, configurationSelector, (IMP)launcherSceneConfiguration, configurationMethod.types);
+
+	originalQtWindowInitWithFrame = (id (*)(id, SEL, CGRect))replaceMethod(qtWindowClass, @selector(initWithFrame:), (IMP)qtWindowInitWithFrame);
+	originalScreenBounds = replaceMethod(UIScreen.class, @selector(bounds), (IMP)screenBounds);
+}
+
+void handOverSceneToSDL(id sdlDelegate)
+{
+	if (launcherActive)
+	{
+		launcherActive = NO;
+		replaceMethod(UIScreen.class, @selector(bounds), originalScreenBounds);
+		qtMainWindow = nil;
+	}
+
+	// SDL 3 gets lifecycle and geometry events through its scene delegate
+	if (![sdlDelegate conformsToProtocol:@protocol(UIWindowSceneDelegate)])
+		return;
+
+	UIWindowScene * scene = applicationScene();
+	if (!scene)
+		return;
+
+	sdlSceneDelegate = sdlDelegate;
+	scene.delegate = sdlDelegate;
+}

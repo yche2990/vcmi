@@ -10,6 +10,7 @@
 
 #include "StdInc.h"
 #include "utils.h"
+#include "iOS_utils.h"
 
 #import <UIKit/UIKit.h>
 
@@ -22,7 +23,13 @@ namespace iOS_utils
 {
 double screenScale()
 {
+	UIWindowScene *scene = iOS_utils::applicationWindowScene();
+	if (scene)
+		return scene.screen.nativeScale;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	return UIScreen.mainScreen.nativeScale;
+#pragma clang diagnostic pop
 }
 
 void showLoadingIndicator()
@@ -31,7 +38,13 @@ void showLoadingIndicator()
 	indicator = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
 	[indicator startAnimating];
 
-	auto mainView = UIApplication.sharedApplication.keyWindow.rootViewController.view;
+	UIView *mainView = iOS_utils::rootViewController().view;
+	if (!mainView)
+	{
+		indicator = nil;
+		return;
+	}
+	indicator.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
 	mainView.userInteractionEnabled = NO;
 	[mainView addSubview:indicator];
 	indicator.center = {CGRectGetMidX(mainView.bounds), CGRectGetMidY(mainView.bounds)};

@@ -12,9 +12,21 @@
 #include <TargetConditionals.h>
 #include <string>
 
+#ifdef __OBJC__
+@class UIViewController;
+@class UIWindowScene;
+#endif
+
 #pragma GCC visibility push(default)
 namespace iOS_utils
 {
+#ifdef __OBJC__
+// foreground scene of the application role, nil before the first scene connects
+UIWindowScene *applicationWindowScene();
+// root view controller of the key window, to present system view controllers from
+UIViewController *rootViewController();
+#endif
+
 const char *documentsPath();
 const char *cachesPath();
 
@@ -35,6 +47,10 @@ const char *bundleIdentifier();
 bool isOsVersionAtLeast(unsigned int osMajorVersion);
 void keepScreenOn(bool isEnabled);
 bool isIPad();
+// whether the app currently has a regular-width layout, e.g. iPad or unfolded iPhone Duo
+bool isRegularWidth();
+// screens and scene geometry, for logs
+std::string describeScreens();
 bool isTestFlightBuild();
 }
 #pragma GCC visibility pop

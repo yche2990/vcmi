@@ -8,6 +8,7 @@
  *
  */
 #import "startSDL.h"
+#import "LauncherSceneSupport.h"
 
 #import <UIKit/UIKit.h>
 
@@ -19,10 +20,12 @@ static void startSDLManually(int argc, char * argv[])
 {
 	id<UIApplicationDelegate> appDelegate;
 	@autoreleasepool {
-		__auto_type sdlAppDelegateClass = NSClassFromString(@"SDLUIKitDelegate");
+		// SDL 3 delegate that also handles the scene life cycle, SDL 2 has only the app delegate
+		__auto_type sdlAppDelegateClass = NSClassFromString(@"SDLUIKitSceneDelegate") ?: NSClassFromString(@"SDLUIKitDelegate");
 		NSCAssert(sdlAppDelegateClass != nil, @"SDL AppDelegate class doesn't exist");
 		NSCAssert(class_conformsToProtocol(sdlAppDelegateClass, @protocol(UIApplicationDelegate)), @"SDL AppDelegate doesn't conform to UIApplicationDelegate");
 		appDelegate = [sdlAppDelegateClass new];
+		handOverSceneToSDL(appDelegate);
 	}
 	UIApplication.sharedApplication.delegate = appDelegate;
 
@@ -45,6 +48,8 @@ int client_main(int argc, char * argv[])
 	}
 	if (launchType == 1)
 		return startSDL(argc, argv, NO);
+
+	installLauncherSceneSupport();
 
 	@autoreleasepool {
 		id __block startGameObserver = [NSNotificationCenter.defaultCenter addObserverForName:@"StartGame" object:nil queue:nil usingBlock:^(NSNotification * _Nonnull note) {

@@ -16,9 +16,10 @@
 
 namespace
 {
-UIInterfaceOrientationMask swizzled_supportedInterfaceOrientations(id __unused self, SEL __unused _cmd)
+UIInterfaceOrientationMask swizzled_supportedInterfaceOrientations(UIViewController * self, SEL __unused _cmd)
 {
-	if(UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad)
+	// regular width: iPad, or an unfolded iPhone Duo
+	if(self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular)
 		return UIInterfaceOrientationMaskAll;
 	return UIInterfaceOrientationMaskLandscape;
 }

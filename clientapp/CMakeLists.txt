@@ -11,12 +11,14 @@ if(IOS)
 	set(clientapp_SRCS ${clientapp_SRCS}
 		CFocusableHelper.cpp
 		ios/GameChatKeyboardHandler.m
+		ios/LauncherSceneSupport.m
 		ios/main.m
 		ios/startSDL.mm
 	)
 	set(clientapp_HEADERS ${clientapp_HEADERS}
 		CFocusableHelper.h
 		ios/GameChatKeyboardHandler.h
+		ios/LauncherSceneSupport.h
 		ios/startSDL.h
 	)
 endif()
