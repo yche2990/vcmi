@@ -14,8 +14,13 @@ for app in /Applications/Xcode_27*.app; do
 	[ -d "$app" ] && xcodeApp="$app"
 done
 if [ -z "$xcodeApp" ]; then
-	echo "Xcode 27 not found"
-	exit 1
+	# the xcode-27 runner image may have it only as the default Xcode
+	if xcodebuild -version | grep -q '^Xcode 27'; then
+		xcodeApp=$(xcode-select -p | sed 's#/Contents/Developer$##')
+	else
+		echo "Xcode 27 not found"
+		exit 1
+	fi
 fi
 echo "Using $xcodeApp"
 echo DEVELOPER_DIR="$xcodeApp" >> $GITHUB_ENV
