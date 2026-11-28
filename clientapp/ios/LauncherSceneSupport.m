@@ -22,8 +22,15 @@ static BOOL launcherActive;
 // Qt creates a window per screen, the first one is for its main screen and shows the launcher.
 // When it's created before the scene connects, it's attached to the scene later.
 static __weak UIWindow * qtMainWindow;
+// Qt shows its window while the app finishes launching, before the scene connects. A window
+// shown outside of a scene can't be moved into one later (UIKit asserts), so showing it is
+// postponed until the scene exists.
+static BOOL qtMainWindowWantsToBeShown;
 
 static id (*originalQtWindowInitWithFrame)(id, SEL, CGRect);
+static void (*originalQtWindowSetHidden)(id, SEL, BOOL);
+static void (*originalQtWindowSetScreen)(id, SEL, UIScreen *);
+static void (*originalQtWindowMakeKeyAndVisible)(id, SEL);
 static IMP originalScreenBounds;
 // scene geometry for the UIScreen.bounds override, updated by the scene delegate so that
 // the override itself never calls into UIKit (it is called by UIKit all the time,
@@ -57,16 +64,18 @@ static void attachQtWindowToScene(UIWindowScene * scene)
 		return;
 
 	if (window.windowScene != scene)
-	{
-		BOOL wasShown = !window.hidden;
 		window.windowScene = scene;
-		if (wasShown)
-			[window makeKeyAndVisible];
-	}
 
 	CGRect bounds = scene.coordinateSpace.bounds;
 	if (!CGRectEqualToRect(window.frame, bounds))
 		window.frame = bounds;
+
+	if (qtMainWindowWantsToBeShown)
+	{
+		qtMainWindowWantsToBeShown = NO;
+		originalQtWindowSetHidden(window, @selector(setHidden:), NO);
+		originalQtWindowMakeKeyAndVisible(window, @selector(makeKeyAndVisible));
+	}
 }
 
 // Qt sizes its screen (and so the launcher layout) from UIScreen and updates it when the screen
@@ -165,6 +174,47 @@ static id qtWindowInitWithFrame(id self, SEL _cmd, CGRect frame)
 	return self;
 }
 
+static BOOL isLauncherWindowWithoutScene(UIWindow * window)
+{
+	if (!launcherActive || window != qtMainWindow || window.windowScene)
+		return NO;
+	UIWindowScene * scene = applicationScene();
+	if (scene)
+	{
+		attachQtWindowToScene(scene);
+		return NO;
+	}
+	return YES;
+}
+
+static void qtWindowSetHidden(UIWindow * self, SEL _cmd, BOOL hidden)
+{
+	if (isLauncherWindowWithoutScene(self))
+	{
+		qtMainWindowWantsToBeShown = !hidden;
+		return;
+	}
+	originalQtWindowSetHidden(self, _cmd, hidden);
+}
+
+static void qtWindowMakeKeyAndVisible(UIWindow * self, SEL _cmd)
+{
+	if (isLauncherWindowWithoutScene(self))
+	{
+		qtMainWindowWantsToBeShown = YES;
+		return;
+	}
+	originalQtWindowMakeKeyAndVisible(self, _cmd);
+}
+
+// Qt assigns the screen before showing the window, with scenes the window gets it from its scene
+static void qtWindowSetScreen(UIWindow * self, SEL _cmd, UIScreen * screen)
+{
+	if (launcherActive && self == qtMainWindow)
+		return;
+	originalQtWindowSetScreen(self, _cmd, screen);
+}
+
 // Qt takes the screen geometry from UIScreen.bounds, but on iPhone Duo the scene can be on a
 // different display than the main screen. Report the scene size instead, once Qt's window exists.
 static CGRect screenBounds(UIScreen * self, SEL _cmd)
@@ -204,6 +254,12 @@ void installLauncherSceneSupport(void)
 	class_addMethod(qtAppDelegateClass, configurationSelector, (IMP)launcherSceneConfiguration, configurationMethod.types);
 
 	originalQtWindowInitWithFrame = (id (*)(id, SEL, CGRect))replaceMethod(qtWindowClass, @selector(initWithFrame:), (IMP)qtWindowInitWithFrame);
+	originalQtWindowSetHidden = (void (*)(id, SEL, BOOL))replaceMethod(qtWindowClass, @selector(setHidden:), (IMP)qtWindowSetHidden);
+	originalQtWindowMakeKeyAndVisible = (void (*)(id, SEL))replaceMethod(qtWindowClass, @selector(makeKeyAndVisible), (IMP)qtWindowMakeKeyAndVisible);
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	originalQtWindowSetScreen = (void (*)(id, SEL, UIScreen *))replaceMethod(qtWindowClass, @selector(setScreen:), (IMP)qtWindowSetScreen);
+#pragma clang diagnostic pop
 	originalScreenBounds = replaceMethod(UIScreen.class, @selector(bounds), (IMP)screenBounds);
 }
 
