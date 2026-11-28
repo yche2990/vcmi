@@ -119,8 +119,6 @@ static void sceneGeometryChanged(UIWindowScene * scene)
 	notifyQtAboutScreenChange(scene);
 }
 
-@interface VCMILauncherSceneDelegate : UIResponder <UIWindowSceneDelegate>
-@end
 
 // Qt 5.15 runs main() - creating and showing its windows - when the app finishes launching,
 // which is before the scene connects. Run it once the scene exists instead.
@@ -142,10 +140,26 @@ static void startQtMain(void)
 	qtScreensExist = YES;
 }
 
-@implementation VCMILauncherSceneDelegate
+// One scene delegate class serves both the launcher and the game: SDL's. UIKit remembers the
+// scene configuration of the previous launch, so the class can't differ between launching the
+// game directly and launching the launcher. While the launcher runs, SDL's scene delegate
+// methods are replaced with the launcher's own handling. SDL takes over when the game starts.
+static NSString * const sdlSceneDelegateClassName = @"SDLUIKitSceneDelegate";
+static IMP originalSdlWillConnect;
+static IMP originalSdlDidBecomeActive;
+static IMP originalSdlWillResignActive;
+static IMP originalSdlWillEnterForeground;
+static IMP originalSdlDidEnterBackground;
+static IMP originalSdlDidUpdateGeometry;
 
-- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions
+static void launcherSceneWillConnect(id self, SEL _cmd, UIScene * scene, UISceneSession * session, UISceneConnectionOptions * options)
 {
+	if (!launcherActive)
+	{
+		((void (*)(id, SEL, UIScene *, UISceneSession *, UISceneConnectionOptions *))originalSdlWillConnect)(self, _cmd, scene, session, options);
+		return;
+	}
+
 	if ([scene isKindOfClass:UIWindowScene.class])
 		sceneGeometryChanged((UIWindowScene *)scene);
 
@@ -155,8 +169,14 @@ static void startQtMain(void)
 	});
 }
 
-- (void)sceneDidBecomeActive:(UIScene *)scene
+static void launcherSceneDidBecomeActive(id self, SEL _cmd, UIScene * scene)
 {
+	if (!launcherActive)
+	{
+		((void (*)(id, SEL, UIScene *))originalSdlDidBecomeActive)(self, _cmd, scene);
+		return;
+	}
+
 	if ([scene isKindOfClass:UIWindowScene.class])
 		sceneGeometryChanged((UIWindowScene *)scene);
 
@@ -165,26 +185,44 @@ static void startQtMain(void)
 	});
 }
 
-- (void)windowScene:(UIWindowScene *)windowScene didUpdateEffectiveGeometry:(UIWindowSceneGeometry *)previousEffectiveGeometry API_AVAILABLE(ios(26.0))
+// Qt follows the application state through UIApplication notifications
+static void launcherSceneWillResignActive(id self, SEL _cmd, UIScene * scene)
 {
-	sceneGeometryChanged(windowScene);
+	if (!launcherActive)
+		((void (*)(id, SEL, UIScene *))originalSdlWillResignActive)(self, _cmd, scene);
 }
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-implementations"
-// replaced by the method above since iOS 26
-- (void)windowScene:(UIWindowScene *)windowScene didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousCoordinateSpace interfaceOrientation:(UIInterfaceOrientation)previousInterfaceOrientation traitCollection:(UITraitCollection *)previousTraitCollection
+static void launcherSceneWillEnterForeground(id self, SEL _cmd, UIScene * scene)
 {
-	sceneGeometryChanged(windowScene);
+	if (!launcherActive)
+		((void (*)(id, SEL, UIScene *))originalSdlWillEnterForeground)(self, _cmd, scene);
 }
-#pragma clang diagnostic pop
 
-@end
+static void launcherSceneDidEnterBackground(id self, SEL _cmd, UIScene * scene)
+{
+	if (!launcherActive)
+		((void (*)(id, SEL, UIScene *))originalSdlDidEnterBackground)(self, _cmd, scene);
+}
+
+static void launcherSceneDidUpdateGeometry(id self, SEL _cmd, UIWindowScene * scene, UIWindowSceneGeometry * previousGeometry)
+{
+	if (launcherActive)
+		sceneGeometryChanged(scene);
+	else if (originalSdlDidUpdateGeometry)
+		((void (*)(id, SEL, UIWindowScene *, UIWindowSceneGeometry *))originalSdlDidUpdateGeometry)(self, _cmd, scene, previousGeometry);
+}
+
+// replaced by the method above since iOS 26, SDL doesn't implement it
+static void launcherSceneDidUpdateCoordinateSpace(id self, SEL _cmd, UIWindowScene * scene, id<UICoordinateSpace> previousCoordinateSpace, UIInterfaceOrientation previousOrientation, UITraitCollection * previousTraits)
+{
+	if (launcherActive)
+		sceneGeometryChanged(scene);
+}
 
 static UISceneConfiguration * launcherSceneConfiguration(id self, SEL _cmd, UIApplication * application, UISceneSession * session, UISceneConnectionOptions * options)
 {
-	UISceneConfiguration * configuration = [[UISceneConfiguration alloc] initWithName:@"VCMI Launcher" sessionRole:session.role];
-	configuration.delegateClass = VCMILauncherSceneDelegate.class;
+	UISceneConfiguration * configuration = [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:session.role];
+	configuration.delegateClass = NSClassFromString(sdlSceneDelegateClassName);
 	return configuration;
 }
 
@@ -340,6 +378,25 @@ void installLauncherSceneSupport(void)
 	originalQtWindowSetScreen = (void (*)(id, SEL, UIScreen *))replaceMethod(qtWindowClass, @selector(setScreen:), (IMP)qtWindowSetScreen);
 #pragma clang diagnostic pop
 	originalScreenBounds = replaceMethod(UIScreen.class, @selector(bounds), (IMP)screenBounds);
+
+	Class sdlSceneDelegateClass = NSClassFromString(sdlSceneDelegateClassName);
+	NSCAssert(sdlSceneDelegateClass, @"SDL scene delegate not found");
+	if (!sdlSceneDelegateClass)
+		return;
+	originalSdlWillConnect = replaceMethod(sdlSceneDelegateClass, @selector(scene:willConnectToSession:options:), (IMP)launcherSceneWillConnect);
+	originalSdlDidBecomeActive = replaceMethod(sdlSceneDelegateClass, @selector(sceneDidBecomeActive:), (IMP)launcherSceneDidBecomeActive);
+	originalSdlWillResignActive = replaceMethod(sdlSceneDelegateClass, @selector(sceneWillResignActive:), (IMP)launcherSceneWillResignActive);
+	originalSdlWillEnterForeground = replaceMethod(sdlSceneDelegateClass, @selector(sceneWillEnterForeground:), (IMP)launcherSceneWillEnterForeground);
+	originalSdlDidEnterBackground = replaceMethod(sdlSceneDelegateClass, @selector(sceneDidEnterBackground:), (IMP)launcherSceneDidEnterBackground);
+
+	SEL geometrySelector = @selector(windowScene:didUpdateEffectiveGeometry:);
+	if (class_getInstanceMethod(sdlSceneDelegateClass, geometrySelector))
+		originalSdlDidUpdateGeometry = replaceMethod(sdlSceneDelegateClass, geometrySelector, (IMP)launcherSceneDidUpdateGeometry);
+	else
+		class_addMethod(sdlSceneDelegateClass, geometrySelector, (IMP)launcherSceneDidUpdateGeometry, "v@:@@");
+
+	SEL coordinateSpaceSelector = @selector(windowScene:didUpdateCoordinateSpace:interfaceOrientation:traitCollection:);
+	class_addMethod(sdlSceneDelegateClass, coordinateSpaceSelector, (IMP)launcherSceneDidUpdateCoordinateSpace, "v@:@@q@");
 }
 
 void handOverSceneToSDL(id sdlDelegate)
@@ -351,12 +408,12 @@ void handOverSceneToSDL(id sdlDelegate)
 		qtMainWindow = nil;
 	}
 
-	// SDL 3 gets lifecycle and geometry events through its scene delegate
-	if (![sdlDelegate conformsToProtocol:@protocol(UIWindowSceneDelegate)])
-		return;
-
+	// SDL 3 gets lifecycle and geometry events through its scene delegate. The scene normally
+	// already has one (with the launcher handling switched off above), otherwise use the given one.
 	UIWindowScene * scene = applicationScene();
-	if (!scene)
+	if (!scene || [scene.delegate isKindOfClass:NSClassFromString(sdlSceneDelegateClassName)])
+		return;
+	if (![sdlDelegate conformsToProtocol:@protocol(UIWindowSceneDelegate)])
 		return;
 
 	sdlSceneDelegate = sdlDelegate;
