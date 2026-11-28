@@ -35,8 +35,8 @@ void prepareIos()
 		UIViewController * rootVc = [notification.object rootViewController];
 		auto sel = @selector(supportedInterfaceOrientations);
 		auto rootVcClass = object_getClass(rootVc);
-		auto methodDesc = method_getDescription(class_getInstanceMethod(rootVcClass, sel));
-		class_replaceMethod(rootVcClass, sel, (IMP)swizzled_supportedInterfaceOrientations, methodDesc->types);
+		auto typeEncoding = method_getTypeEncoding(class_getInstanceMethod(rootVcClass, sel));
+		class_replaceMethod(rootVcClass, sel, (IMP)swizzled_supportedInterfaceOrientations, typeEncoding);
 
 		if(@available(iOS 16.0, *))
 			[rootVc setNeedsUpdateOfSupportedInterfaceOrientations];
