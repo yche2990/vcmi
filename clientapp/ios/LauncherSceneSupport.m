@@ -25,7 +25,13 @@ static __weak UIWindow * qtMainWindow;
 
 static id (*originalQtWindowInitWithFrame)(id, SEL, CGRect);
 static IMP originalScreenBounds;
-static BOOL insideScreenBounds;
+// scene geometry for the UIScreen.bounds override, updated by the scene delegate so that
+// the override itself never calls into UIKit (it is called by UIKit all the time,
+// including while the scene is being created)
+static CGRect sceneBounds;
+static __weak UIScreen * sceneScreen;
+static __weak UIScreen * mainScreen;
+static BOOL readingSceneGeometry;
 
 static id sdlSceneDelegate;
 
@@ -58,9 +64,9 @@ static void attachQtWindowToScene(UIWindowScene * scene)
 			[window makeKeyAndVisible];
 	}
 
-	CGRect sceneBounds = scene.coordinateSpace.bounds;
-	if (!CGRectEqualToRect(window.frame, sceneBounds))
-		window.frame = sceneBounds;
+	CGRect bounds = scene.coordinateSpace.bounds;
+	if (!CGRectEqualToRect(window.frame, bounds))
+		window.frame = bounds;
 }
 
 // Qt sizes its screen (and so the launcher layout) from UIScreen and updates it when the screen
@@ -82,10 +88,23 @@ static void notifyQtAboutScreenChange(UIWindowScene * scene)
 		[NSNotificationCenter.defaultCenter postNotificationName:UIScreenModeDidChangeNotification object:screen];
 }
 
+static void updateSceneGeometry(UIWindowScene * scene)
+{
+	readingSceneGeometry = YES;
+	sceneBounds = scene.coordinateSpace.bounds;
+	sceneScreen = scene.screen;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+	mainScreen = UIScreen.mainScreen;
+#pragma clang diagnostic pop
+	readingSceneGeometry = NO;
+}
+
 static void sceneGeometryChanged(UIWindowScene * scene)
 {
 	if (!launcherActive)
 		return;
+	updateSceneGeometry(scene);
 	attachQtWindowToScene(scene);
 	notifyQtAboutScreenChange(scene);
 }
@@ -138,31 +157,23 @@ static id qtWindowInitWithFrame(id self, SEL _cmd, CGRect frame)
 		qtMainWindow = self;
 		UIWindowScene * scene = applicationScene();
 		if (scene)
+		{
+			updateSceneGeometry(scene);
 			attachQtWindowToScene(scene);
+		}
 	}
 	return self;
 }
 
 // Qt takes the screen geometry from UIScreen.bounds, but on iPhone Duo the scene can be on a
-// different display than the main screen. Report the scene size instead, while the launcher runs.
+// different display than the main screen. Report the scene size instead, once Qt's window exists.
 static CGRect screenBounds(UIScreen * self, SEL _cmd)
 {
 	CGRect result = ((CGRect (*)(id, SEL))originalScreenBounds)(self, _cmd);
-	if (!launcherActive || insideScreenBounds)
+	if (!launcherActive || !qtMainWindow || readingSceneGeometry || CGRectIsEmpty(sceneBounds))
 		return result;
-
-	insideScreenBounds = YES; // the scene's coordinate space may be backed by the screen itself
-	UIWindowScene * scene = applicationScene();
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-	if (scene && (self == scene.screen || self == UIScreen.mainScreen))
-#pragma clang diagnostic pop
-	{
-		CGRect sceneBounds = scene.coordinateSpace.bounds;
-		if (!CGRectIsEmpty(sceneBounds))
-			result = sceneBounds;
-	}
-	insideScreenBounds = NO;
+	if (self == sceneScreen || self == mainScreen)
+		return sceneBounds;
 	return result;
 }
 
