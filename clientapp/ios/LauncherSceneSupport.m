@@ -126,6 +126,8 @@ static void sceneGeometryChanged(UIWindowScene * scene)
 // which is before the scene connects. Run it once the scene exists instead.
 static NSString * const qtLaunchTrackerClassName = @"QIOSApplicationStateTracker";
 static BOOL qtMainStarted;
+// Qt created its screens: main() ran up to the event loop, which returns control here
+static BOOL qtScreensExist;
 
 static void startQtMain(void)
 {
@@ -137,6 +139,7 @@ static void startQtMain(void)
 	SEL selector = @selector(applicationDidFinishLaunching:);
 	NSNotification * notification = [NSNotification notificationWithName:UIApplicationDidFinishLaunchingNotification object:UIApplication.sharedApplication];
 	((void (*)(id, SEL, NSNotification *))objc_msgSend)(tracker, selector, notification);
+	qtScreensExist = YES;
 }
 
 @implementation VCMILauncherSceneDelegate
@@ -263,6 +266,50 @@ static IMP replaceMethod(Class cls, SEL selector, IMP replacement)
 	if (!class_addMethod(cls, selector, replacement, method_getTypeEncoding(method)))
 		method_setImplementation(method, replacement);
 	return original;
+}
+
+// Qt's screen tracker observes UIScreen notifications from the moment the app loads, also when
+// only the game runs. iOS 27 posts them while creating the scene, before Qt has any screens
+// (or with Qt not running at all), and Qt dereferences null then. Forward them only while
+// the launcher runs.
+static IMP originalQtScreenConnected;
+static IMP originalQtScreenDisconnected;
+static IMP originalQtScreenModeChanged;
+
+static BOOL qtHandlesScreens(void)
+{
+	return launcherActive && qtScreensExist;
+}
+
+static void qtScreenConnected(id self, SEL _cmd, NSNotification * notification)
+{
+	if (qtHandlesScreens())
+		((void (*)(id, SEL, NSNotification *))originalQtScreenConnected)(self, _cmd, notification);
+}
+
+static void qtScreenDisconnected(id self, SEL _cmd, NSNotification * notification)
+{
+	if (qtHandlesScreens())
+		((void (*)(id, SEL, NSNotification *))originalQtScreenDisconnected)(self, _cmd, notification);
+}
+
+static void qtScreenModeChanged(id self, SEL _cmd, NSNotification * notification)
+{
+	if (qtHandlesScreens())
+		((void (*)(id, SEL, NSNotification *))originalQtScreenModeChanged)(self, _cmd, notification);
+}
+
+void guardQtScreenTracker(void)
+{
+	Class tracker = NSClassFromString(@"QIOSScreenTracker");
+	NSCAssert(tracker, @"Qt screen tracker not found");
+	if (!tracker || originalQtScreenModeChanged)
+		return;
+
+	Class trackerMeta = object_getClass(tracker);
+	originalQtScreenConnected = replaceMethod(trackerMeta, @selector(screenConnected:), (IMP)qtScreenConnected);
+	originalQtScreenDisconnected = replaceMethod(trackerMeta, @selector(screenDisconnected:), (IMP)qtScreenDisconnected);
+	originalQtScreenModeChanged = replaceMethod(trackerMeta, @selector(screenModeChanged:), (IMP)qtScreenModeChanged);
 }
 
 void installLauncherSceneSupport(void)

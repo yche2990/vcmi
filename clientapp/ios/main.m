@@ -37,6 +37,8 @@ int qt_main_wrapper(int argc, char * argv[]);
 
 int client_main(int argc, char * argv[])
 {
+	guardQtScreenTracker();
+
 	NSInteger launchType;
 	__auto_type envVar = getenv("VCMI_LAUNCH_TYPE");
 	if (envVar)

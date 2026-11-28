@@ -17,6 +17,10 @@
 /// scene and keep its geometry in sync with the scene, e.g. when iPhone Duo is folded.
 /// Nothing here touches SDL's own windows.
 
+/// Keeps Qt's screen tracker away from UIScreen notifications unless the launcher runs.
+/// Must be called first thing, for the launcher and for the game alone.
+void guardQtScreenTracker(void);
+
 /// Must be called before Qt's UIApplicationMain.
 void installLauncherSceneSupport(void);
 
