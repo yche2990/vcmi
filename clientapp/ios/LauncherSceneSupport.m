@@ -33,11 +33,7 @@ static void (*originalQtWindowSetHidden)(id, SEL, BOOL);
 static void (*originalQtWindowSetScreen)(id, SEL, UIScreen *);
 static void (*originalQtWindowMakeKeyAndVisible)(id, SEL);
 static IMP originalScreenBounds;
-// scene geometry for the UIScreen.bounds override, updated by the scene delegate so that
-// the override itself never calls into UIKit (it is called by UIKit all the time,
-// including while the scene is being created)
-static CGRect sceneBounds;
-static __weak UIScreen * sceneScreen;
+// main screen for the UIScreen.bounds override, cached so the override doesn't have to ask UIKit
 static __weak UIScreen * mainScreen;
 static BOOL readingSceneGeometry;
 
@@ -101,8 +97,6 @@ static void notifyQtAboutScreenChange(UIWindowScene * scene)
 static void updateSceneGeometry(UIWindowScene * scene)
 {
 	readingSceneGeometry = YES;
-	sceneBounds = scene.coordinateSpace.bounds;
-	sceneScreen = scene.screen;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	mainScreen = UIScreen.mainScreen;
@@ -283,16 +277,43 @@ static void qtWindowSetScreen(UIWindow * self, SEL _cmd, UIScreen * screen)
 	originalQtWindowSetScreen(self, _cmd, screen);
 }
 
-// Qt takes the screen geometry from UIScreen.bounds, but on iPhone Duo the scene can be on a
-// different display than the main screen. Report the scene size instead, once Qt's window exists.
+// Qt takes the screen geometry from UIScreen.bounds and limits it to UIScreen.applicationFrame, but
+// on iPhone Duo the scene can be on a different display than the main screen, and the application
+// frame doesn't follow the scene. Report the current scene size instead, once Qt's window exists.
+static IMP originalQtApplicationFrame;
+
+static BOOL launcherSceneBounds(UIScreen * screen, CGRect * bounds)
+{
+	if (!launcherActive || readingSceneGeometry)
+		return NO;
+	UIWindow * window = qtMainWindow;
+	UIWindowScene * scene = window.windowScene;
+	if (!scene || (screen != scene.screen && screen != mainScreen))
+		return NO;
+
+	readingSceneGeometry = YES; // the scene's coordinate space may be backed by the screen itself
+	CGRect result = scene.coordinateSpace.bounds;
+	readingSceneGeometry = NO;
+	if (CGRectIsEmpty(result))
+		return NO;
+	*bounds = result;
+	return YES;
+}
+
 static CGRect screenBounds(UIScreen * self, SEL _cmd)
 {
-	CGRect result = ((CGRect (*)(id, SEL))originalScreenBounds)(self, _cmd);
-	if (!launcherActive || !qtMainWindow || readingSceneGeometry || CGRectIsEmpty(sceneBounds))
+	CGRect result;
+	if (launcherSceneBounds(self, &result))
 		return result;
-	if (self == sceneScreen || self == mainScreen)
-		return sceneBounds;
-	return result;
+	return ((CGRect (*)(id, SEL))originalScreenBounds)(self, _cmd);
+}
+
+static CGRect qtApplicationFrame(UIScreen * self, SEL _cmd)
+{
+	CGRect result;
+	if (launcherSceneBounds(self, &result))
+		return result;
+	return ((CGRect (*)(id, SEL))originalQtApplicationFrame)(self, _cmd);
 }
 
 /// replaces the implementation of a method in this exact class, adding an override if it's inherited
@@ -378,6 +399,9 @@ void installLauncherSceneSupport(void)
 	originalQtWindowSetScreen = (void (*)(id, SEL, UIScreen *))replaceMethod(qtWindowClass, @selector(setScreen:), (IMP)qtWindowSetScreen);
 #pragma clang diagnostic pop
 	originalScreenBounds = replaceMethod(UIScreen.class, @selector(bounds), (IMP)screenBounds);
+	// Qt's own category method, so this affects only Qt
+	if (class_getInstanceMethod(UIScreen.class, NSSelectorFromString(@"qt_applicationFrame")))
+		originalQtApplicationFrame = replaceMethod(UIScreen.class, NSSelectorFromString(@"qt_applicationFrame"), (IMP)qtApplicationFrame);
 
 	Class sdlSceneDelegateClass = NSClassFromString(sdlSceneDelegateClassName);
 	NSCAssert(sdlSceneDelegateClass, @"SDL scene delegate not found");
@@ -405,6 +429,8 @@ void handOverSceneToSDL(id sdlDelegate)
 	{
 		launcherActive = NO;
 		replaceMethod(UIScreen.class, @selector(bounds), originalScreenBounds);
+		if (originalQtApplicationFrame)
+			replaceMethod(UIScreen.class, NSSelectorFromString(@"qt_applicationFrame"), originalQtApplicationFrame);
 		qtMainWindow = nil;
 	}
 
