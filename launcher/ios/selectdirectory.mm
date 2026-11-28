@@ -55,11 +55,7 @@ QString SelectDirectory::getExistingDirectory()
 {
 	documentPickerDelegate = [ObjcDocumentPickerDelegate new];
 
-	UIDocumentPickerViewController * documentPickerVc;
-	if(@available(iOS 14.0, *))
-		documentPickerVc = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFolder]];
-	else
-		documentPickerVc = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[(__bridge NSString *)kUTTypeFolder] inMode:UIDocumentPickerModeOpen];
+	auto documentPickerVc = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFolder]];
 	documentPickerVc.allowsMultipleSelection = NO;
 	documentPickerVc.delegate = documentPickerDelegate;
 	[iOS_utils::rootViewController() presentViewController:documentPickerVc animated:YES completion:nil];

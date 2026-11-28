@@ -19,7 +19,7 @@ jobs:
     runs-on: xcode-27
     env:
       PRESET: ios-release-conan
-      BUILD_DIR: ${{ github.workspace }}/../build-ios-release-conan
+      BUILD_DIR: ${{ github.workspace }}/out/build/ios-release-conan
 
     steps:
     - name: Checkout repository
@@ -59,9 +59,11 @@ jobs:
 
     - name: Build
       run: |
-        set -o pipefail
-        cmake --build --preset "$PRESET" 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E 'error:|warning: .*(scene|Scene|UIScreen|keyWindow)|\*\* BUILD' || true
-        test "${PIPESTATUS[0]}" -eq 0
+        set +e
+        cmake --build --preset "$PRESET" > "$RUNNER_TEMP/build.log" 2>&1
+        result=$?
+        grep -E 'error:|\*\* BUILD' "$RUNNER_TEMP/build.log"
+        exit $result
 
     - name: Upload build log
       if: always()

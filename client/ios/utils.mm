@@ -35,7 +35,8 @@ double screenScale()
 void showLoadingIndicator()
 {
 	NSCAssert(!indicator, @"activity indicator must be hidden before attempting to show it again");
-	indicator = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge];
+	indicator = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+	indicator.color = UIColor.whiteColor;
 	[indicator startAnimating];
 
 	UIView *mainView = iOS_utils::rootViewController().view;
