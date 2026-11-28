@@ -4,12 +4,17 @@ scriptDir=$(dirname "${BASH_SOURCE[0]}")
 
 . "$scriptDir/macos-common.sh"
 
+echo "Installed Xcode versions:"
+for app in /Applications/Xcode*.app; do echo "  $app"; done
+
 # Apps must be built with the iOS 27 SDK to use the whole display of devices
 # introduced with it (e.g. iPhone Duo) instead of running in compatibility mode
-xcodeApp=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
+xcodeApp=""
+for app in /Applications/Xcode_27*.app; do
+	[ -d "$app" ] && xcodeApp="$app"
+done
 if [ -z "$xcodeApp" ]; then
-	echo "Xcode 27 not found, available:"
-	ls -d /Applications/Xcode*.app
+	echo "Xcode 27 not found"
 	exit 1
 fi
 echo "Using $xcodeApp"
