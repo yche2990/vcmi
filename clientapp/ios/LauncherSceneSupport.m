@@ -11,6 +11,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 // Qt 5.15 iOS platform plugin classes, see
@@ -121,18 +122,44 @@ static void sceneGeometryChanged(UIWindowScene * scene)
 @interface VCMILauncherSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @end
 
+// Qt 5.15 runs main() - creating and showing its windows - when the app finishes launching,
+// which is before the scene connects. Run it once the scene exists instead.
+static NSString * const qtLaunchTrackerClassName = @"QIOSApplicationStateTracker";
+static BOOL qtMainStarted;
+
+static void startQtMain(void)
+{
+	if (qtMainStarted)
+		return;
+	qtMainStarted = YES;
+
+	Class tracker = NSClassFromString(qtLaunchTrackerClassName);
+	SEL selector = @selector(applicationDidFinishLaunching:);
+	NSNotification * notification = [NSNotification notificationWithName:UIApplicationDidFinishLaunchingNotification object:UIApplication.sharedApplication];
+	((void (*)(id, SEL, NSNotification *))objc_msgSend)(tracker, selector, notification);
+}
+
 @implementation VCMILauncherSceneDelegate
 
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions
 {
 	if ([scene isKindOfClass:UIWindowScene.class])
 		sceneGeometryChanged((UIWindowScene *)scene);
+
+	// after the scene finished connecting, from a plain run loop pass
+	dispatch_async(dispatch_get_main_queue(), ^{
+		startQtMain();
+	});
 }
 
 - (void)sceneDidBecomeActive:(UIScene *)scene
 {
 	if ([scene isKindOfClass:UIWindowScene.class])
 		sceneGeometryChanged((UIWindowScene *)scene);
+
+	dispatch_async(dispatch_get_main_queue(), ^{
+		startQtMain();
+	});
 }
 
 - (void)windowScene:(UIWindowScene *)windowScene didUpdateEffectiveGeometry:(UIWindowSceneGeometry *)previousEffectiveGeometry API_AVAILABLE(ios(26.0))
@@ -247,6 +274,11 @@ void installLauncherSceneSupport(void)
 		return;
 
 	launcherActive = YES;
+
+	Class qtLaunchTracker = NSClassFromString(qtLaunchTrackerClassName);
+	NSCAssert(qtLaunchTracker && [qtLaunchTracker respondsToSelector:@selector(applicationDidFinishLaunching:)], @"Qt launch tracker not found");
+	if (qtLaunchTracker && [qtLaunchTracker respondsToSelector:@selector(applicationDidFinishLaunching:)])
+		[NSNotificationCenter.defaultCenter removeObserver:qtLaunchTracker name:UIApplicationDidFinishLaunchingNotification object:nil];
 
 	// lets UIKit know which scene delegate to use, Qt's app delegate doesn't support scenes
 	SEL configurationSelector = @selector(application:configurationForConnectingSceneSession:options:);
