@@ -68,6 +68,8 @@ private:
 	std::atomic<bool> inBackground = false;
 	/// the main loop skipped drawing, so the next frame has to redraw everything
 	bool wasDrawingSuspended = false;
+	/// after a return from the background, redraw everything once more when this time has come
+	std::optional<std::chrono::steady_clock::time_point> repeatRedrawAt;
 	/// what the system says about the app's scene, kept by the main loop for the other threads
 	std::atomic<bool> sceneInBackground = false;
 

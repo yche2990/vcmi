@@ -173,6 +173,16 @@ void GameEngine::updateFrameInBackground()
 			// the window size changes made in the background were skipped, see InputHandler
 			onScreenResize(true, false);
 			windows().totalRedraw();
+			// What is drawn in the first moments back on screen has been seen to go missing - the
+			// panels of the adventure map stayed black until a touch. Draw it all again shortly after.
+			repeatRedrawAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
+		}
+
+		if(repeatRedrawAt && std::chrono::steady_clock::now() >= *repeatRedrawAt)
+		{
+			repeatRedrawAt.reset();
+			std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+			windows().totalRedraw();
 		}
 
 		// A frame with nothing new to show would still hold interfaceMutex, which is the lock the

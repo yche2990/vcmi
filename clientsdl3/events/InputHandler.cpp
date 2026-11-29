@@ -23,6 +23,8 @@
 #include "gui/CursorHandler.h"
 #include "gui/EventDispatcher.h"
 #include "gui/MouseButton.h"
+#include "gui/WindowHandler.h"
+#include "../render/IScreenHandler.h"
 #include "../media/IMusicPlayer.h"
 #include "../media/ISoundPlayer.h"
 #include "CMT.h"
@@ -401,6 +403,16 @@ void InputHandler::preprocessEvent(const SDL_Event & ev)
 #else
 		ENGINE->onScreenResize(true, true);
 #endif
+		return;
+	}
+	else if(ev.type == SDL_EVENT_RENDER_TARGETS_RESET || ev.type == SDL_EVENT_RENDER_DEVICE_RESET)
+	{
+		// the screen and the layers are render targets, so whatever they held is gone
+		logGlobal->warn("The renderer lost its render targets (%s), drawing everything again", ev.type == SDL_EVENT_RENDER_DEVICE_RESET ? "device reset" : "targets reset");
+		std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+		for(size_t i = 0; i < static_cast<size_t>(GpuRenderLayer::COUNT); ++i)
+			ENGINE->screenHandler().releaseLayer(static_cast<GpuRenderLayer>(i));
+		ENGINE->windows().totalRedraw();
 		return;
 	}
 	else if(ev.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
