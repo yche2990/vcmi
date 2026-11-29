@@ -232,6 +232,14 @@ void MapViewCache::update(const std::shared_ptr<IMapRendererContext> & context)
 		tilesUpToDate = newCache;
 	}
 
+	// what the cache held may never have reached its canvas, see GameEngine::redrawEpoch()
+	if(tilesRedrawEpoch != ENGINE->redrawEpoch())
+	{
+		tilesRedrawEpoch = ENGINE->redrawEpoch();
+		std::fill_n(terrainChecksum.data(), terrainChecksum.num_elements(), TileChecksum{});
+		std::fill_n(tilesUpToDate.data(), tilesUpToDate.num_elements(), false);
+	}
+
 	// Refresh whatever the renderer can resolve once instead of per tile
 	mapRenderer->prepareFrame(*context);
 

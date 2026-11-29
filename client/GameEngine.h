@@ -70,6 +70,8 @@ private:
 	bool wasDrawingSuspended = false;
 	/// after a return from the background, redraw everything once more when this time has come
 	std::optional<std::chrono::steady_clock::time_point> repeatRedrawAt;
+	/// raised whenever everything drawn so far may have been lost, see redrawEpoch()
+	std::atomic<uint32_t> redrawEpochValue = 0;
 	/// what the system says about the app's scene, kept by the main loop for the other threads
 	std::atomic<bool> sceneInBackground = false;
 
@@ -85,6 +87,9 @@ public:
 	/// While in the background nothing is drawn - iOS does not let an app use the GPU there - but
 	/// timers keep running, so that animations the network thread waits for still finish
 	void setInBackground(bool background);
+	/// Changes whenever whatever was drawn so far, caches of drawn content included, may have been
+	/// lost - the owners of such caches draw them anew when they see it change
+	uint32_t redrawEpoch() const { return redrawEpochValue; }
 	bool isInBackground() const { return inBackground || sceneInBackground; }
 
 	/// returns current position of mouse cursor, relative to vcmi window

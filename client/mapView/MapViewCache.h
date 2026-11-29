@@ -39,6 +39,8 @@ class MapViewCache
 
 	boost::multi_array<TileChecksum, 2> terrainChecksum;
 	boost::multi_array<bool, 2> tilesUpToDate;
+	/// ENGINE->redrawEpoch() the cached tiles were drawn under
+	uint32_t tilesRedrawEpoch = 0;
 
 	/// Animation-step bookkeeping of update(): tiles dirtied this frame and the previous one,
 	/// tiles redrawn so far, this frame's share, and whether the previous frame left some waiting

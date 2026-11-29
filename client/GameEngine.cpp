@@ -173,8 +173,6 @@ void GameEngine::updateFrameInBackground()
 			// the window size changes made in the background were skipped, see InputHandler
 			onScreenResize(true, false);
 			windows().totalRedraw();
-			// What is drawn in the first moments back on screen has been seen to go missing - the
-			// panels of the adventure map stayed black until a touch. Draw it all again shortly after.
 			repeatRedrawAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
 		}
 
@@ -182,6 +180,7 @@ void GameEngine::updateFrameInBackground()
 		{
 			repeatRedrawAt.reset();
 			std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+			++redrawEpochValue;
 			windows().totalRedraw();
 		}
 
@@ -392,6 +391,12 @@ void GameEngine::onScreenResize(bool resolutionChanged, bool windowResized)
 
 	windows().onScreenResize();
 	ENGINE->cursor().onScreenResize();
+
+	// On iOS what is drawn in the first moments after the window changes size - and after a return
+	// from the background, which comes with one - has been seen to go missing: the adventure map
+	// panels and most of the map stayed black, while whatever is redrawn every frame showed. So all
+	// of it, the map's tile cache included, is drawn once more a moment later.
+	repeatRedrawAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
 
 	logGlobal->info("Interface laid out for %dx%d at %d%% (factor %d), window resized: %d",
 		screenDimensions().x, screenDimensions().y, screenHandler().getInterfaceScalingPercentage(), screenHandler().getScalingFactor(), windowResized);
