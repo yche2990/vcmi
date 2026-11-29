@@ -392,6 +392,9 @@ void GameEngine::onScreenResize(bool resolutionChanged, bool windowResized)
 
 	windows().onScreenResize();
 	ENGINE->cursor().onScreenResize();
+
+	logGlobal->info("Interface laid out for %dx%d at %d%% (factor %d), window resized: %d",
+		screenDimensions().x, screenDimensions().y, screenHandler().getInterfaceScalingPercentage(), screenHandler().getScalingFactor(), windowResized);
 }
 
 void GameEngine::setEngineUser(IGameEngineUser * user)
