@@ -677,42 +677,11 @@ CanvasClipRectGuard::CanvasClipRectGuard(Canvas & canvas, const Rect & rect): su
 
 		SDL_Rect clip = toClipRect(hadClipRect ? oldRect.intersect(area) : area);
 		SDL_SetRenderClipRect(renderer, &clip);
-
-		// [clipdbg] temporary diagnostics for clipping that does not hold on iOS (Metal)
-		static int clipDebugLines = 0;
-		if(rect.h >= 100 && clipDebugLines < 400)
-		{
-			++clipDebugLines;
-			SDL_Rect readBack{};
-			SDL_GetRenderClipRect(renderer, &readBack);
-			float texW = 0, texH = 0;
-			if(SDL_Texture * t = SDL_GetRenderTarget(renderer))
-				SDL_GetTextureSize(t, &texW, &texH);
-			auto str = [](const Rect & r) { return std::to_string(r.x) + "," + std::to_string(r.y) + "," + std::to_string(r.w) + "," + std::to_string(r.h); };
-			logGlobal->info("[clipdbg] rect %s scaled %s renderArea %s had %d prev %d,%d,%d,%d clip %d,%d,%d,%d readBack %d,%d,%d,%d enabled %d target %p %gx%g",
-				str(rect), str(scaled), str(canvas.renderArea), hadClipRect ? 1 : 0,
-				previous.x, previous.y, previous.w, previous.h, clip.x, clip.y, clip.w, clip.h,
-				readBack.x, readBack.y, readBack.w, readBack.h, SDL_RenderClipEnabled(renderer) ? 1 : 0,
-				static_cast<void *>(SDL_GetRenderTarget(renderer)), texW, texH);
-		}
 		return;
 	}
 
 	CSDL_Ext::getClipRect(surf, oldRect);
 	CSDL_Ext::setClipRect(surf, oldRect.intersect(scaled));
-
-	// [clipdbg] temporary diagnostics, surface-backed canvas
-	static int clipDebugSurfaceLines = 0;
-	if(rect.h >= 100 && clipDebugSurfaceLines < 200)
-	{
-		++clipDebugSurfaceLines;
-		Rect now;
-		CSDL_Ext::getClipRect(surf, now);
-		logGlobal->info("[clipdbg] surface rect %d,%d,%d,%d scaled %d,%d,%d,%d renderArea %d,%d,%d,%d old %d,%d,%d,%d now %d,%d,%d,%d surf %dx%d",
-			rect.x, rect.y, rect.w, rect.h, scaled.x, scaled.y, scaled.w, scaled.h,
-			canvas.renderArea.x, canvas.renderArea.y, canvas.renderArea.w, canvas.renderArea.h,
-			oldRect.x, oldRect.y, oldRect.w, oldRect.h, now.x, now.y, now.w, now.h, surf ? surf->w : -1, surf ? surf->h : -1);
-	}
 }
 
 CanvasClipRectGuard::~CanvasClipRectGuard()
