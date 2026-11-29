@@ -117,6 +117,8 @@ NSString * backgroundTurnsSubtitle = @"";
 BGTask * backgroundTurnsTask = nil; // a BGContinuedProcessingTask
 /// how far into the current turn the progress shows, out of backgroundTurnUnits
 int64_t backgroundTurnsWithinTurn = 0;
+/// units added to the total once a long turn has used up its share, so the progress never stands still
+int64_t backgroundTurnsExtraUnits = 0;
 constexpr int64_t backgroundTurnUnits = 100;
 dispatch_source_t backgroundTurnsTicker = nil;
 
@@ -134,7 +136,7 @@ NSString * backgroundTurnsIdentifier()
 
 API_AVAILABLE(ios(26.0)) void applyBackgroundTurnsProgress(BGContinuedProcessingTask * task)
 {
-	task.progress.totalUnitCount = std::max<int64_t>(backgroundTurnsTotal, 1) * backgroundTurnUnits;
+	task.progress.totalUnitCount = std::max<int64_t>(backgroundTurnsTotal, 1) * backgroundTurnUnits + backgroundTurnsExtraUnits;
 	task.progress.completedUnitCount = std::min(backgroundTurnsDone * backgroundTurnUnits + backgroundTurnsWithinTurn, task.progress.totalUnitCount);
 	[task updateTitle:task.title subtitle:backgroundTurnsSubtitle];
 }
@@ -156,6 +158,12 @@ API_AVAILABLE(ios(26.0)) void startBackgroundTurnsTicker()
 			const int64_t ceiling = backgroundTurnUnits - 5;
 			if(backgroundTurnsWithinTurn < ceiling)
 				backgroundTurnsWithinTurn += std::max<int64_t>(1, (ceiling - backgroundTurnsWithinTurn) / 12);
+			else
+			{
+				// iOS ended the task once the progress had stood at the ceiling for half a minute
+				backgroundTurnsWithinTurn += 1;
+				backgroundTurnsExtraUnits += 1;
+			}
 			applyBackgroundTurnsProgress(((BGContinuedProcessingTask *)backgroundTurnsTask));
 		}
 	});
@@ -235,6 +243,7 @@ void beginBackgroundTurns(int totalTurns, const std::string & title, const std::
 			backgroundTurnsTotal = totalTurns;
 			backgroundTurnsDone = 0;
 			backgroundTurnsWithinTurn = 0;
+			backgroundTurnsExtraUnits = 0;
 			backgroundTurnsSubtitle = toNSString(subtitle);
 
 			if(backgroundTurnsWanted)
@@ -276,7 +285,10 @@ void updateBackgroundTurns(int finishedTurns, const std::string & subtitle)
 	{
 		@synchronized(backgroundTurnsLock)
 		{
-			if(finishedTurns != backgroundTurnsDone)
+			// what a long turn ran past its share stays counted, so the progress never goes back
+			if(finishedTurns > backgroundTurnsDone)
+				backgroundTurnsWithinTurn = std::max<int64_t>(0, backgroundTurnsWithinTurn - (finishedTurns - backgroundTurnsDone) * backgroundTurnUnits);
+			else if(finishedTurns != backgroundTurnsDone)
 				backgroundTurnsWithinTurn = 0;
 			backgroundTurnsDone = finishedTurns;
 			backgroundTurnsSubtitle = toNSString(subtitle);
