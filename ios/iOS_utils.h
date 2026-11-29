@@ -53,6 +53,8 @@ bool isRegularWidth();
 std::string describeScreens();
 // whether the app's scene is in the background, where iOS does not run the GPU work it is given
 bool isSceneInBackground();
+// asks the app's windows to lay out their views now, so SDL's Metal view takes up a size change at once
+void refreshWindowLayout();
 bool isTestFlightBuild();
 }
 #pragma GCC visibility pop

@@ -170,8 +170,9 @@ void GameEngine::updateFrameInBackground()
 		{
 			wasDrawingSuspended = false;
 			std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
-			// the window size changes made in the background were skipped, see InputHandler
-			onScreenResize(true, false);
+			// the window size changes made in the background were skipped, see InputHandler; passing
+			// true keeps the window and rebuilds the buffers only if they no longer fit it
+			onScreenResize(true, true);
 			windows().totalRedraw();
 			repeatRedrawAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
 		}
@@ -180,6 +181,9 @@ void GameEngine::updateFrameInBackground()
 		{
 			repeatRedrawAt.reset();
 			std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+			// the size may have settled only after the events that reported the change (does
+			// nothing when the buffers still fit, so this does not schedule itself again)
+			onScreenResize(true, true);
 			++redrawEpochValue;
 			windows().totalRedraw();
 		}

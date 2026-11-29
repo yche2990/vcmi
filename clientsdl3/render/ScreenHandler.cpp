@@ -792,7 +792,15 @@ SDL_Window * ScreenHandler::createWindow()
 bool ScreenHandler::onScreenResize(bool keepWindowResolution)
 {
 #ifdef VCMI_IOS
-	logGlobal->info("Screen resize: %s", iOS_utils::describeScreens());
+	// After folding the Duo the first picture on the other display came out laid out for the wrong
+	// size until the next touch; have the views take up the new size before reading it
+	iOS_utils::refreshWindowLayout();
+	{
+		int windowW = 0, windowH = 0;
+		SDL_GetWindowSizeInPixels(mainWindow, &windowW, &windowH);
+		Point output = getRenderResolution();
+		logGlobal->info("Screen resize: %s; window %dx%d px, render output %dx%d", iOS_utils::describeScreens(), windowW, windowH, output.x, output.y);
+	}
 #endif
 
 	if (keepWindowResolution)

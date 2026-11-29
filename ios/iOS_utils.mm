@@ -128,6 +128,23 @@ bool isSceneInBackground()
 	return scene != nil && scene.activationState == UISceneActivationStateBackground;
 }
 
+static void layoutViewTree(UIView *view)
+{
+	[view setNeedsLayout];
+	[view layoutIfNeeded];
+	for (UIView *subview in view.subviews)
+		layoutViewTree(subview);
+}
+
+void refreshWindowLayout()
+{
+	UIWindowScene *scene = applicationWindowScene();
+	if (!scene)
+		return;
+	for (UIWindow *window in scene.windows)
+		layoutViewTree(window);
+}
+
 bool isTestFlightBuild()
 {
 	// side-loaded builds may report the same receipt path without the file
