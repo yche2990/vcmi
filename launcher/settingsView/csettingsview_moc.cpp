@@ -386,6 +386,19 @@ void CSettingsView::fillValidScalingRange()
 	double maximalScalingHeight = 100.0 * renderResolution.height() / minResolution.height();
 	double maximalScaling = std::min(maximalScalingWidth, maximalScalingHeight);
 
+#ifdef VCMI_MOBILE
+	// The game runs in landscape, while the launcher may be in portrait and a device such as
+	// iPhone Duo has a second, larger display. Offer the largest scaling any display allows in
+	// landscape - the game itself still clamps it to the display it ends up on.
+	for(const auto * screen : QGuiApplication::screens())
+	{
+		const QSize pixels = screen->geometry().size() * screen->devicePixelRatio();
+		const int longSide = std::max(pixels.width(), pixels.height());
+		const int shortSide = std::min(pixels.width(), pixels.height());
+		maximalScaling = std::max(maximalScaling, std::min(100.0 * longSide / minResolution.width(), 100.0 * shortSide / minResolution.height()));
+	}
+#endif
+
 	ui->spinBoxInterfaceScaling->setRange(minimalScaling, maximalScaling);
 }
 
