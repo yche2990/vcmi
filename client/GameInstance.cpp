@@ -28,6 +28,10 @@
 #include "../lib/filesystem/SavegamePath.h"
 #include "../lib/texts/CGeneralTextHandler.h"
 
+#ifdef VCMI_IOS
+#include "ios/utils.h"
+#endif
+
 std::unique_ptr<GameInstance> GAME = nullptr;
 
 GameInstance::GameInstance()
@@ -197,4 +201,8 @@ void GameInstance::pauseAutoSave()
 		"PauseAutosave"
 	);
 	GAME->interface()->cb->save(autosavePath, false);
+#ifdef VCMI_IOS
+	if(!GAME->server().isGuest())
+		iOS_utils::rememberResumeSave(autosavePath);
+#endif
 }

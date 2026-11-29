@@ -110,6 +110,9 @@ public:
 	/// useGpuLayer must match how the owning view presents itself: a view drawn into the
 	/// software screen cannot read from a GPU-backed cache
 	MapViewCache(const std::shared_ptr<MapViewModel> & model, bool useGpuLayer);
+
+	/// Frees the canvases of every map view; they are made again when next drawn. Rendering thread only.
+	static void releaseAllCanvases();
 	~MapViewCache();
 
 	/// invalidates cache of specified object

@@ -41,6 +41,8 @@
 
 #ifdef VCMI_IOS
 #	include "iOS_utils.h"
+#	include "ios/utils.h"
+#	include "mapView/MapViewCache.h"
 #endif
 #include "../lib/texts/CGeneralTextHandler.h"
 
@@ -162,7 +164,18 @@ void GameEngine::updateFrameInBackground()
 				// a suspended app that holds less memory is less likely to be closed by the system
 				std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
 				renderHandler().trimAssetCache();
-				logGlobal->info("Asset cache trimmed on entering the background");
+#ifdef VCMI_IOS
+				MapViewCache::releaseAllCanvases();
+				screenHandler().clearReleasedLayers();
+				iOS_utils::logMemoryStage("entered the background, caches released");
+				if(settings["general"]["backgroundKeepAlive"].Bool())
+				{
+					// the app keeps running in the background then, so the game itself must go quiet
+					music().setVolume(0);
+					sound().setVolume(0);
+					iOS_utils::setKeepAliveAudio(true);
+				}
+#endif
 			}
 			wasDrawingSuspended = true;
 			updateFrameInBackground();
@@ -177,6 +190,17 @@ void GameEngine::updateFrameInBackground()
 		{
 			wasDrawingSuspended = false;
 			std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+#ifdef VCMI_IOS
+			// back in the running game: nothing to offer on the next launch
+			iOS_utils::forgetResumeSave();
+			iOS_utils::logMemoryStage("back from the background");
+			if(settings["general"]["backgroundKeepAlive"].Bool())
+			{
+				music().setVolume(settings["general"]["music"].Integer());
+				sound().setVolume(settings["general"]["sound"].Integer());
+				iOS_utils::setKeepAliveAudio(true); // restarts it if a call or another app stopped it
+			}
+#endif
 			// the window size changes made in the background were skipped, see InputHandler; passing
 			// true keeps the window and rebuilds the buffers only if they no longer fit it
 			onScreenResize(true, true);

@@ -33,6 +33,7 @@
 				"userRelativePointer",
 				"relativePointerSpeedMultiplier",
 				"hapticFeedback",
+				"backgroundKeepAlive",
 				"longTouchTimeMilliseconds",
 				"autosaveCountLimit",
 				"saveBeforeVisit",
@@ -117,6 +118,10 @@
 				"hapticFeedback" : {
 					"type" : "boolean",
 					"default" : true
+				},
+				"backgroundKeepAlive" : {
+					"type" : "boolean",
+					"default" : false
 				},
 				"autosaveCountLimit" : {
 					"type" : "number",

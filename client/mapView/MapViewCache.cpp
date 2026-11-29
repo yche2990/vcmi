@@ -30,8 +30,32 @@
 #include "../../lib/filesystem/PngStripWriter.h"
 #include "../../lib/int3.h"
 
+namespace
+{
+std::set<MapViewCache *> & liveMapViewCaches()
+{
+	static std::set<MapViewCache *> caches;
+	return caches;
+}
+}
+
+void MapViewCache::releaseAllCanvases()
+{
+	for(auto * cache : liveMapViewCaches())
+	{
+		if(!cache->terrain)
+			continue;
+		ENGINE->screenHandler().clearPresentedCanvas(GpuRenderLayer::MAP);
+		cache->intermediate.reset();
+		cache->terrain.reset();
+		cache->terrainTransition.reset();
+		cache->updatedThisFrame = false;
+	}
+}
+
 MapViewCache::~MapViewCache()
 {
+	liveMapViewCaches().erase(this);
 	// the canvases go with this object, so nothing may be left pointing at them
 	ENGINE->screenHandler().clearPresentedCanvas(GpuRenderLayer::MAP);
 }
@@ -44,6 +68,7 @@ MapViewCache::MapViewCache(const std::shared_ptr<MapViewModel> & model, bool use
 	, mapRenderer(new MapRenderer())
 	, iconsStorage(ENGINE->renderHandler().loadAnimation(AnimationPath::builtin("VwSymbol"), EImageBlitMode::COLORKEY))
 {
+	liveMapViewCaches().insert(this);
 	Point visibleSize = model->getTilesVisibleDimensions();
 	terrainChecksum.resize(boost::extents[visibleSize.x][visibleSize.y]);
 	tilesUpToDate.resize(boost::extents[visibleSize.x][visibleSize.y]);

@@ -178,6 +178,9 @@ void CPlayerInterface::initGameInterface(std::shared_ptr<Environment> ENV, std::
 
 	adventureInt.reset(new AdventureMapInterface());
 	adventureInt->onCurrentPlayerChanged(playerID);
+#ifdef VCMI_IOS
+	iOS_utils::logMemoryStage("map loaded, adventure map of " + playerID.toString());
+#endif
 }
 
 bool CPlayerInterface::isHeroMoving() const

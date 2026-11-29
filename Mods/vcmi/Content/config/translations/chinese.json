@@ -1218,6 +1218,8 @@
 	"vcmi.systemOptions.fullscreenExclusive.hover": "全屏 (独占)",
 	"vcmi.systemOptions.hapticFeedbackButton.help": "{触觉反馈}\n\n切换触摸输入的触觉反馈。",
 	"vcmi.systemOptions.hapticFeedbackButton.hover": "触觉反馈",
+	"vcmi.systemOptions.backgroundKeepAliveButton.help": "{后台保活}\n\n播放无声音频，让 iOS 把游戏当作正在放音乐的程序，切到别的应用时就不容易被系统关掉。在后台时游戏本身的声音会静音。更耗电，开启后游戏声音不受静音开关控制。",
+	"vcmi.systemOptions.backgroundKeepAliveButton.hover": "后台保活",
 	"vcmi.systemOptions.longTouchButton.help": "{长触延迟}\n\n使用触摸屏时，长触屏幕一定时间后出现弹出窗口(单位：毫秒)。",
 	"vcmi.systemOptions.longTouchButton.hover": "长触延迟: %d 毫秒",
 	"vcmi.systemOptions.longTouchMenu.entry": "%d 毫秒",

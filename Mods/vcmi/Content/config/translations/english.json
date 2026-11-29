@@ -1223,6 +1223,8 @@
 	"vcmi.systemOptions.fullscreenExclusive.hover": "Exclusive Fullscreen",
 	"vcmi.systemOptions.hapticFeedbackButton.help": "{Haptic feedback}\n\nToggle the haptic feedback on touch inputs.",
 	"vcmi.systemOptions.hapticFeedbackButton.hover": "Haptic feedback",
+	"vcmi.systemOptions.backgroundKeepAliveButton.help": "{Keep running in the background}\n\nPlays silence so that iOS treats the game as an app playing audio, which makes it far less likely to be closed while you are in another app. The game sounds are muted in the background. Uses more battery, and while it is on the game sounds ignore the silent switch.",
+	"vcmi.systemOptions.backgroundKeepAliveButton.hover": "Keep running in background",
 	"vcmi.systemOptions.longTouchButton.help": "{Long Touch Interval}\n\nWhen using touchscreen, popup windows will appear after touching screen for specified duration, in milliseconds.",
 	"vcmi.systemOptions.longTouchButton.hover": "Long Touch Interval: %d ms",
 	"vcmi.systemOptions.longTouchMenu.entry": "%d milliseconds",

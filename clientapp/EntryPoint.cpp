@@ -419,6 +419,26 @@ int main(int argc, char * argv[])
 			GAME->mainmenu()->makeActiveInterface();
 
 			bool playIntroVideo = !vm.count("battle") && !vm.count("nointro") && settings["video"]["showIntro"].Bool();
+#ifdef VCMI_IOS
+			iOS_utils::logMemoryStage("game data loaded, main menu");
+			if(settings["general"]["backgroundKeepAlive"].Bool())
+				iOS_utils::setKeepAliveAudio(true);
+
+			// the system closed the app while it was in the background: offer the save made on leaving
+			const std::string resumeSave = iOS_utils::takeResumeSave();
+			if(!resumeSave.empty() && CResourceHandler::get()->existsResource(ResourcePath(resumeSave, EResType::SAVEGAME)))
+			{
+				playIntroVideo = false;
+				const bool chinese = settings["general"]["language"].String() == "chinese";
+				const std::string question = chinese
+					? "上次的游戏在后台时被系统关闭了。\n\n要从切出去时的存档继续吗？"
+					: "The system closed the game while it was in the background.\n\nContinue from the save made when you left?";
+				CInfoWindow::showYesNoDialog(question, {}, [resumeSave]()
+				{
+					GAME->server().debugStartTest(ResourcePath(resumeSave, EResType::SAVEGAME).getName(), true);
+				}, {}, PlayerColor(1));
+			}
+#endif
 			if(playIntroVideo)
 				GAME->mainmenu()->playIntroVideos();
 			else

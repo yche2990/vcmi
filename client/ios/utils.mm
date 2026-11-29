@@ -17,9 +17,12 @@
 #import <UserNotifications/UserNotifications.h>
 
 #include "../../lib/VCMIDirs.h"
+#include "../../lib/CConfigHandler.h"
 
 #include <mach/mach.h>
 #include <os/proc.h>
+#include <malloc/malloc.h>
+#import <AVFoundation/AVFoundation.h>
 
 namespace
 {
@@ -72,32 +75,66 @@ void hapticFeedback()
     [hapticGen impactOccurred];
 }
 
+namespace
+{
+std::mutex memoryLogMutex;
+FILE * memoryLogFile = nullptr;
+
+size_t currentFootprint()
+{
+	task_vm_info_data_t info;
+	mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+	return task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) == KERN_SUCCESS ? info.phys_footprint : 0;
+}
+
+/// One line: total used, of it the heap (game data, decoded images) - the rest is mostly textures and code
+void writeMemoryLine(const char * stage)
+{
+	malloc_statistics_t heap{};
+	malloc_zone_statistics(nullptr, &heap);
+
+	const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+	char timeText[32];
+	std::strftime(timeText, sizeof(timeText), "%H:%M:%S", std::localtime(&now));
+
+	std::lock_guard lock(memoryLogMutex);
+	if(!memoryLogFile)
+		return;
+	std::fprintf(memoryLogFile, "%s used %zu MB (heap %zu MB, other %zu MB), still allowed %zu MB%s%s\n",
+		timeText, currentFootprint() >> 20, heap.size_in_use >> 20,
+		currentFootprint() > heap.size_in_use ? (currentFootprint() - heap.size_in_use) >> 20 : 0,
+		os_proc_available_memory() >> 20, stage ? " <- " : "", stage ? stage : "");
+	std::fflush(memoryLogFile); // the system may end the app at any moment
+}
+}
+
+void logMemoryStage(const std::string & stage)
+{
+	writeMemoryLine(stage.c_str());
+}
+
 void startMemoryLogging()
 {
+	const auto path = VCMIDirs::get().userLogsPath() / "VCMI_Memory_log.txt";
+	{
+		std::lock_guard lock(memoryLogMutex);
+		memoryLogFile = std::fopen(path.string().c_str(), "w");
+		if(!memoryLogFile)
+			return;
+	}
+
 	std::thread([]()
 	{
-		const auto path = VCMIDirs::get().userLogsPath() / "VCMI_Memory_log.txt";
-		FILE * file = std::fopen(path.string().c_str(), "w");
-		if(!file)
-			return;
-
 		size_t loggedFootprint = 0;
 		for(;;)
 		{
-			task_vm_info_data_t info;
-			mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
-			const size_t footprint = task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) == KERN_SUCCESS ? info.phys_footprint : 0;
-			const size_t available = os_proc_available_memory();
+			const size_t footprint = currentFootprint();
 
 			// a line per change of 16 MB or more, so that the file shows the trend without growing much
 			constexpr size_t step = 16 * 1024 * 1024;
 			if(footprint > loggedFootprint + step || footprint + step < loggedFootprint)
 			{
-				const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-				char timeText[32];
-				std::strftime(timeText, sizeof(timeText), "%H:%M:%S", std::localtime(&now));
-				std::fprintf(file, "%s used %zu MB, still allowed %zu MB\n", timeText, footprint >> 20, available >> 20);
-				std::fflush(file); // the system may end the app at any moment
+				writeMemoryLine(nullptr);
 				loggedFootprint = footprint;
 			}
 			std::this_thread::sleep_for(std::chrono::milliseconds(500));
@@ -356,5 +393,104 @@ void endBackgroundBattle(const std::string & notificationText, bool appInBackgro
 			return;
 	}
 	endBackgroundTurns(notificationText, appInBackground);
+}
+
+namespace
+{
+AVAudioEngine * keepAliveEngine = nil;
+AVAudioPlayerNode * keepAlivePlayer = nil;
+}
+
+bool isKeepAliveAudioOn()
+{
+	return keepAliveEngine != nil && keepAliveEngine.isRunning;
+}
+
+void setKeepAliveAudio(bool enabled)
+{
+	auto * session = AVAudioSession.sharedInstance;
+	NSError * error = nil;
+
+	if(!enabled)
+	{
+		if(!keepAliveEngine)
+			return;
+		[keepAlivePlayer stop];
+		[keepAliveEngine stop];
+		keepAlivePlayer = nil;
+		keepAliveEngine = nil;
+		// back to what the game uses on its own, see ScreenHandler
+		if(settings["general"]["ignoreMuteSwitch"].Bool())
+			[session setCategory:AVAudioSessionCategoryPlayback error:&error];
+		else
+			[session setCategory:AVAudioSessionCategoryAmbient error:&error];
+		logGlobal->info("Background keep-alive audio stopped");
+		return;
+	}
+
+	if(isKeepAliveAudioOn())
+		return;
+
+	// playing audio in the background needs this category; mixing keeps other apps' music playing
+	if(![session setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:&error] || ![session setActive:YES error:&error])
+	{
+		logGlobal->warn("Background keep-alive audio: audio session refused: %s", error.localizedDescription.UTF8String ?: "");
+		return;
+	}
+
+	if(!keepAliveEngine)
+	{
+		keepAliveEngine = [AVAudioEngine new];
+		keepAlivePlayer = [AVAudioPlayerNode new];
+		[keepAliveEngine attachNode:keepAlivePlayer];
+		auto * format = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:22050 channels:1];
+		[keepAliveEngine connect:keepAlivePlayer to:keepAliveEngine.mainMixerNode format:format];
+
+		auto * silence = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:22050];
+		silence.frameLength = 22050;
+		std::memset(silence.floatChannelData[0], 0, sizeof(float) * 22050);
+		[keepAlivePlayer scheduleBuffer:silence atTime:nil options:AVAudioPlayerNodeBufferLoops completionHandler:nil];
+	}
+
+	if(![keepAliveEngine startAndReturnError:&error])
+	{
+		logGlobal->warn("Background keep-alive audio did not start: %s", error.localizedDescription.UTF8String ?: "");
+		keepAlivePlayer = nil;
+		keepAliveEngine = nil;
+		return;
+	}
+	[keepAlivePlayer play];
+	logGlobal->info("Background keep-alive audio playing");
+}
+
+namespace
+{
+boost::filesystem::path resumeMarkerPath()
+{
+	return VCMIDirs::get().userCachePath() / "resume_after_background.txt";
+}
+}
+
+void rememberResumeSave(const std::string & savePath)
+{
+	std::ofstream file(resumeMarkerPath().string(), std::ios::trunc);
+	file << savePath;
+}
+
+void forgetResumeSave()
+{
+	boost::system::error_code error;
+	boost::filesystem::remove(resumeMarkerPath(), error);
+}
+
+std::string takeResumeSave()
+{
+	std::string savePath;
+	{
+		std::ifstream file(resumeMarkerPath().string());
+		std::getline(file, savePath);
+	}
+	forgetResumeSave();
+	return savePath;
 }
 }

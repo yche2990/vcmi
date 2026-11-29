@@ -21,6 +21,20 @@ void hapticFeedback();
 /// Periodically records how much memory the app uses and how much iOS still allows it, so that
 /// a termination by the system for using too much memory (which leaves no crash report) can be told apart
 void startMemoryLogging();
+/// Writes a line with the memory used right now, named after what just happened (loading done, game started...)
+void logMemoryStage(const std::string & stage);
+
+/// Plays silence while the setting is on, so that iOS treats the app as one playing audio and is far less
+/// likely to end it while it is in the background. Game sounds are muted in the background meanwhile.
+void setKeepAliveAudio(bool enabled);
+bool isKeepAliveAudioOn();
+
+/// The save made on leaving for the background, offered again on the next launch if the system closed the app
+/// in the background meanwhile. Forgotten when the player comes back to the running game.
+void rememberResumeSave(const std::string & savePath);
+void forgetResumeSave();
+/// Returns the remembered save (empty if none) and forgets it
+std::string takeResumeSave();
 
 /// Asks iOS (26 or later) to let the turns of the other players go on while the app is in the
 /// background, as a task whose progress the system shows. Call it right after the player ends

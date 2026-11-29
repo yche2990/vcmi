@@ -72,6 +72,10 @@
 				},
 				{
 					"text": "vcmi.systemOptions.enableUiEnhancementsButton.hover"
+				},
+				{
+					"text": "vcmi.systemOptions.backgroundKeepAliveButton.hover",
+					"created" : "ios"
 				}
 			]
 		},
@@ -102,7 +106,10 @@
 					"created" : "mobile"
 				},
 				{},
-				{}
+				{},
+				{
+					"created" : "ios"
+				}
 			]
 		},
 		{
@@ -172,6 +179,12 @@
 					"name": "enableUiEnhancementsCheckbox",
 					"help": "vcmi.systemOptions.enableUiEnhancementsButton",
 					"callback": "enableUiEnhancementsChanged"
+				},
+				{
+					"name": "backgroundKeepAliveCheckbox",
+					"help": "vcmi.systemOptions.backgroundKeepAliveButton",
+					"callback": "backgroundKeepAliveChanged",
+					"created" : "ios"
 				}
 			]
 		},
