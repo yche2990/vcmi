@@ -646,8 +646,12 @@ static SDL_Rect toClipRect(const Rect & rect)
 {
 	SDL_Rect result = CSDL_Ext::toSDL(rect);
 
-	result.w = std::max(0, result.w);
-	result.h = std::max(0, result.h);
+	// An empty clip has to stay inside the target. Rect::intersect() reports no overlap as
+	// (-1, -1, 0, 0), and the Metal renderer intersects the clip with the target into a negative
+	// size that wraps to a huge scissor rectangle - so everything that should be hidden, e.g.
+	// wiki text scrolled out of its viewport, was drawn anywhere on the screen on iOS.
+	if(result.w <= 0 || result.h <= 0)
+		return SDL_Rect{0, 0, 0, 0};
 
 	return result;
 }

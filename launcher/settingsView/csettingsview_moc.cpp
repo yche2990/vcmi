@@ -397,6 +397,9 @@ void CSettingsView::fillValidScalingRange()
 		const int shortSide = std::min(pixels.width(), pixels.height());
 		maximalScaling = std::max(maximalScaling, std::min(100.0 * longSide / minResolution.width(), 100.0 * shortSide / minResolution.height()));
 	}
+	// Qt may not list every display either - on iPhone Duo it sees only the outer one - so leave
+	// room up to 400 %; the game clamps the value to what the display it is on allows
+	maximalScaling = std::max(maximalScaling, 400.0);
 #endif
 
 	ui->spinBoxInterfaceScaling->setRange(minimalScaling, maximalScaling);
