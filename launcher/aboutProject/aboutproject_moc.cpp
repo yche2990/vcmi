@@ -55,6 +55,10 @@ AboutProjectView::AboutProjectView(QWidget * parent)
 	hideAndStretchWidget(ui->gridLayout, ui->openTempDir, ui->lineEditTempDir);
 	hideAndStretchWidget(ui->gridLayout, ui->openConfigDir, ui->lineEditConfigDir);
 #endif
+
+	// the minimum width of these buttons doesn't fit narrow screens, e.g. a phone's cover display
+	for(auto * button : {ui->pushButtonHomepage, ui->pushButtonBugreport, ui->pushButtonExportLogs, ui->pushButtonExportSaves})
+		button->setMinimumWidth(0);
 #endif
 }
 

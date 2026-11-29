@@ -576,6 +576,10 @@ CSettingsView::CSettingsView(QWidget * parent)
 {
 	ui->setupUi(this);
 	Helper::enableScrollBySwiping(ui->settingsScrollArea);
+#ifdef VCMI_MOBILE
+	// on narrow screens (e.g. a phone's cover display) the settings are wider than the screen
+	ui->settingsScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+#endif
 
 	loadSettings();
 }
