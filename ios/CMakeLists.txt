@@ -5,6 +5,7 @@ add_library(iOS_utils SHARED
 target_link_libraries(iOS_utils PRIVATE
 	"-framework Foundation"
 	"-framework UIKit"
+	"-framework CoreGraphics"
 )
 target_include_directories(iOS_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
