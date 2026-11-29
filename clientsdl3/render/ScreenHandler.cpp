@@ -170,6 +170,19 @@ Rect ScreenHandler::getSafeRenderArea() const
 	double scaleX = static_cast<double>(renderResolution.x) / windowWidth;
 	double scaleY = static_cast<double>(renderResolution.y) / windowHeight;
 
+	// Keep clear only of the camera strip, which lies along a short edge of the display. The insets
+	// along the long edges are for the home indicator, which can be drawn under.
+	if(windowWidth > windowHeight)
+	{
+		safeArea.y = 0;
+		safeArea.h = windowHeight;
+	}
+	else
+	{
+		safeArea.x = 0;
+		safeArea.w = windowWidth;
+	}
+
 	Rect result;
 	result.x = static_cast<int>(std::lround(safeArea.x * scaleX));
 	result.y = static_cast<int>(std::lround(safeArea.y * scaleY));
