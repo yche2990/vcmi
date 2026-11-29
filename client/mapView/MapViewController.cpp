@@ -321,6 +321,11 @@ bool MapViewController::isEventVisible(const CGObjectInstance * obj, const Playe
 	if(adventureContext == nullptr)
 		return false;
 
+	// Nobody sees the map while the app is in the background, and drawing there does not reach the
+	// screen - so the turns going on there do not wait for animations or snapshots.
+	if(ENGINE->isInBackground())
+		return false;
+
 	const auto replayed = replayFollowedPlayer();
 	const PlayerColor followed = replayed.value_or(GAME->interface()->playerID);
 
@@ -350,6 +355,11 @@ bool MapViewController::isEventVisible(const CGObjectInstance * obj, const Playe
 bool MapViewController::isEventVisible(const CGHeroInstance * obj, const int3 & from, const int3 & dest)
 {
 	if(adventureContext == nullptr)
+		return false;
+
+	// Nobody sees the map while the app is in the background, and drawing there does not reach the
+	// screen - so the turns going on there do not wait for animations or snapshots.
+	if(ENGINE->isInBackground())
 		return false;
 
 	const auto replayed = replayFollowedPlayer();

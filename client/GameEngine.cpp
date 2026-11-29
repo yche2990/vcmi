@@ -160,6 +160,9 @@ void GameEngine::updateFrameInBackground()
 			wasDrawingSuspended = true;
 			updateFrameInBackground();
 			std::this_thread::sleep_for(std::chrono::milliseconds(20));
+			// the timers only advance by the time measured here - without it every animation the
+			// network thread waits for, such as an AI hero leaving the map, would never end
+			framerate().framerateDelay();
 			continue;
 		}
 
