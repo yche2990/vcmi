@@ -1223,6 +1223,12 @@ void ScreenHandler::composeFrame() const
 
 	const SDL_FRect screenArea = CSDL_Ext::toSDLFloat(presentationArea);
 
+	// Presented canvases are drawn by region, and a region may reach past the logical screen - the
+	// adventure map while it is zoomed with two fingers. The interface on top hides that inside the
+	// screen, but not in the margin kept clear of a camera strip, so keep the frame to the screen.
+	const SDL_Rect screenClip = CSDL_Ext::toSDL(presentationArea);
+	SDL_SetRenderClipRect(renderer, &screenClip);
+
 	for(size_t i = 0; i < layerTextures.size(); ++i)
 	{
 		// The canvas registered for this layer comes first, so that whatever the layer itself
@@ -1254,6 +1260,8 @@ void ScreenHandler::composeFrame() const
 	}
 
 	SDL_RenderTexture(renderer, isGpuRenderingEnabled() ? screenTarget : screenTexture, nullptr, &screenArea);
+
+	SDL_SetRenderClipRect(renderer, nullptr);
 }
 
 std::vector<Point> ScreenHandler::getSupportedResolutions() const
