@@ -115,6 +115,10 @@ int64_t backgroundTurnsTotal = 0;
 int64_t backgroundTurnsDone = 0;
 NSString * backgroundTurnsSubtitle = @"";
 BGTask * backgroundTurnsTask = nil; // a BGContinuedProcessingTask
+/// how far into the current turn the progress shows, out of backgroundTurnUnits
+int64_t backgroundTurnsWithinTurn = 0;
+constexpr int64_t backgroundTurnUnits = 100;
+dispatch_source_t backgroundTurnsTicker = nil;
 
 NSString * toNSString(const std::string & text)
 {
@@ -130,9 +134,41 @@ NSString * backgroundTurnsIdentifier()
 
 API_AVAILABLE(ios(26.0)) void applyBackgroundTurnsProgress(BGContinuedProcessingTask * task)
 {
-	task.progress.totalUnitCount = std::max<int64_t>(backgroundTurnsTotal, 1);
-	task.progress.completedUnitCount = std::min(backgroundTurnsDone, task.progress.totalUnitCount);
+	task.progress.totalUnitCount = std::max<int64_t>(backgroundTurnsTotal, 1) * backgroundTurnUnits;
+	task.progress.completedUnitCount = std::min(backgroundTurnsDone * backgroundTurnUnits + backgroundTurnsWithinTurn, task.progress.totalUnitCount);
 	[task updateTitle:task.title subtitle:backgroundTurnsSubtitle];
+}
+
+/// iOS ends a continued task whose progress stands still, and one AI turn can take minutes - so
+/// within a turn the progress keeps creeping forward, ever slower, without reaching the next turn
+API_AVAILABLE(ios(26.0)) void startBackgroundTurnsTicker()
+{
+	if(backgroundTurnsTicker)
+		return;
+
+	backgroundTurnsTicker = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+	dispatch_source_set_timer(backgroundTurnsTicker, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), 2 * NSEC_PER_SEC, NSEC_PER_SEC / 2);
+	dispatch_source_set_event_handler(backgroundTurnsTicker, ^{
+		@synchronized(backgroundTurnsLock)
+		{
+			if(!backgroundTurnsTask)
+				return;
+			const int64_t ceiling = backgroundTurnUnits - 5;
+			if(backgroundTurnsWithinTurn < ceiling)
+				backgroundTurnsWithinTurn += std::max<int64_t>(1, (ceiling - backgroundTurnsWithinTurn) / 12);
+			applyBackgroundTurnsProgress(((BGContinuedProcessingTask *)backgroundTurnsTask));
+		}
+	});
+	dispatch_resume(backgroundTurnsTicker);
+}
+
+/// call with backgroundTurnsLock held
+void stopBackgroundTurnsTicker()
+{
+	if(!backgroundTurnsTicker)
+		return;
+	dispatch_source_cancel(backgroundTurnsTicker);
+	backgroundTurnsTicker = nil;
 }
 
 API_AVAILABLE(ios(26.0)) bool registerBackgroundTurns()
@@ -152,6 +188,7 @@ API_AVAILABLE(ios(26.0)) bool registerBackgroundTurns()
 				{
 					backgroundTurnsTask = continued;
 					applyBackgroundTurnsProgress(continued);
+					startBackgroundTurnsTicker();
 				}
 				else
 					finishNow = true;
@@ -168,7 +205,10 @@ API_AVAILABLE(ios(26.0)) bool registerBackgroundTurns()
 				@synchronized(backgroundTurnsLock)
 				{
 					if(expired && backgroundTurnsTask == expired)
+					{
 						backgroundTurnsTask = nil;
+						stopBackgroundTurnsTicker();
+					}
 				}
 				logGlobal->info("iOS stopped running the other players' turns in the background");
 				[expired setTaskCompletedWithSuccess:NO];
@@ -194,6 +234,7 @@ void beginBackgroundTurns(int totalTurns, const std::string & title, const std::
 		{
 			backgroundTurnsTotal = totalTurns;
 			backgroundTurnsDone = 0;
+			backgroundTurnsWithinTurn = 0;
 			backgroundTurnsSubtitle = toNSString(subtitle);
 
 			if(backgroundTurnsWanted)
@@ -235,6 +276,8 @@ void updateBackgroundTurns(int finishedTurns, const std::string & subtitle)
 	{
 		@synchronized(backgroundTurnsLock)
 		{
+			if(finishedTurns != backgroundTurnsDone)
+				backgroundTurnsWithinTurn = 0;
 			backgroundTurnsDone = finishedTurns;
 			backgroundTurnsSubtitle = toNSString(subtitle);
 			if(backgroundTurnsTask)
@@ -255,6 +298,7 @@ void endBackgroundTurns(const std::string & notificationText, bool appInBackgrou
 			backgroundTurnsWanted = false;
 			task = backgroundTurnsTask;
 			backgroundTurnsTask = nil;
+			stopBackgroundTurnsTicker();
 			if(task)
 			{
 				auto * continued = ((BGContinuedProcessingTask *)task);

@@ -96,6 +96,16 @@ public:
 		cond.notify_all();
 	}
 
+	/// Lets whoever waits go on as if the work were done, and returns once they have left. Unlike
+	/// requestTermination(), the waiters do not throw, so the thread that waited carries on normally.
+	void releaseWaiters()
+	{
+		std::unique_lock un(mx);
+		isBusyValue = false;
+		cond.notify_all();
+		waitersExited.wait(un, [this]{ return activeWaiters == 0; });
+	}
+
 	void requestTermination()
 	{
 		std::unique_lock un(mx);

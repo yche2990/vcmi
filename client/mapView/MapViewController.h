@@ -94,6 +94,7 @@ private:
 	void updateState();
 
 public:
+	~MapViewController() override;
 	MapViewController(std::shared_ptr<MapViewModel> model, std::shared_ptr<MapViewCache> view);
 
 	std::shared_ptr<IMapRendererContext> getContext() const;

@@ -157,6 +157,15 @@ MapViewController::MapViewController(std::shared_ptr<MapViewModel> model, std::s
 	context = adventureContext;
 }
 
+MapViewController::~MapViewController()
+{
+	// The adventure map rebuilds its widgets, this controller among them, whenever the screen
+	// changes size - also while the network thread waits here for a hero to finish moving.
+	// Destroying the wait would end that thread as if the game were closing, and the game would
+	// stop for good; let it go on instead, the move is simply shown finished.
+	animationWait.releaseWaiters();
+}
+
 std::shared_ptr<IMapRendererContext> MapViewController::getContext() const
 {
 	return context;

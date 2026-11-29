@@ -144,7 +144,16 @@ void GameEngine::updateFrameInBackground()
 		// On the way out and back in, iOS hands the scene window size changes while it is already in
 		// the background - SDL's own background events come later or not at all. Whatever is drawn
 		// then never reaches the screen, and only the parts that change afterwards are drawn again.
-		background = background || iOS_utils::isSceneInBackground();
+		// With scenes SDL may not report leaving at all, so the autosave on leaving is made here too.
+		const bool sceneNowInBackground = iOS_utils::isSceneInBackground();
+		if(sceneNowInBackground && !sceneInBackground.exchange(true) && !inBackground)
+		{
+			std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+			engineUser->onAppPaused();
+		}
+		if(!sceneNowInBackground)
+			sceneInBackground = false;
+		background = background || sceneNowInBackground;
 #endif
 		if(background)
 		{

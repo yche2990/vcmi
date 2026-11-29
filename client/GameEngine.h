@@ -68,6 +68,8 @@ private:
 	std::atomic<bool> inBackground = false;
 	/// the main loop skipped drawing, so the next frame has to redraw everything
 	bool wasDrawingSuspended = false;
+	/// what the system says about the app's scene, kept by the main loop for the other threads
+	std::atomic<bool> sceneInBackground = false;
 
 	void updateFrame();
 	/// game logic of a frame without drawing it, for while the app is in the background
@@ -81,7 +83,7 @@ public:
 	/// While in the background nothing is drawn - iOS does not let an app use the GPU there - but
 	/// timers keep running, so that animations the network thread waits for still finish
 	void setInBackground(bool background);
-	bool isInBackground() const { return inBackground; }
+	bool isInBackground() const { return inBackground || sceneInBackground; }
 
 	/// returns current position of mouse cursor, relative to vcmi window
 	const Point & getCursorPosition() const;
