@@ -231,6 +231,11 @@ void MapViewController::tick(uint32_t timeDelta)
 		adventureContext->animationTime += timeDelta;
 
 	updateState();
+
+	// An animation ends once a frame showing its end has been drawn, and none is drawn in the
+	// background - one that was running when the app left would hold up the turn forever.
+	if(ENGINE->isInBackground())
+		afterRender();
 }
 
 void MapViewController::updateState()

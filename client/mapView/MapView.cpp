@@ -71,7 +71,9 @@ BasicMapView::BasicMapView(const Point & offset, const Point & dimensions, bool 
 
 void BasicMapView::render(Canvas & target, bool fullUpdate)
 {
-	if(gpuLayerEligible && ENGINE->screenHandler().isGpuRenderingEnabled())
+	// nothing drawn in the background reaches the screen, and iOS keeps the GPU work queued there
+	// until the app returns - it grew by gigabytes over a few minutes of turns
+	if(gpuLayerEligible && ENGINE->screenHandler().isGpuRenderingEnabled() && !ENGINE->isInBackground())
 	{
 		// The software screen keeps a transparent hole over the map's GPU layer. Punched every
 		// frame, since any widget redrawing its background would fill it back in. Thread safe.
@@ -123,7 +125,9 @@ void BasicMapView::tick(uint32_t msPassed)
 
 	// Draw the tiles into the cache now, so the GPU can work while the rest of the frame is
 	// prepared - reading the cache straight after writing it stalls until that drawing is done.
-	if(gpuLayerEligible && ENGINE->screenHandler().isGpuRenderingEnabled())
+	// nothing drawn in the background reaches the screen, and iOS keeps the GPU work queued there
+	// until the app returns - it grew by gigabytes over a few minutes of turns
+	if(gpuLayerEligible && ENGINE->screenHandler().isGpuRenderingEnabled() && !ENGINE->isInBackground())
 	{
 		tilesCache->update(controller->getContext());
 #ifndef VCMI_MOBILE
