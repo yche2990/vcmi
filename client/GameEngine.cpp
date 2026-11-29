@@ -191,6 +191,8 @@ void GameEngine::updateFrameInBackground()
 			// the window size changes made in the background were skipped, see InputHandler; passing
 			// true keeps the window and rebuilds the buffers only if they no longer fit it
 			onScreenResize(true, true);
+			// what was drawn into offscreen canvases while in the background may never have reached them
+			++redrawEpochValue;
 			windows().totalRedraw();
 			repeatRedrawAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
 		}

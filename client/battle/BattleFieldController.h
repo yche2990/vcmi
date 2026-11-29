@@ -85,6 +85,8 @@ class BattleFieldController : public CIntObject
 
 	/// Set when the background is stale; the rebuild itself must happen at paint time
 	bool backgroundNeedsRebuild = true;
+	/// ENGINE->redrawEpoch() the background canvas was built under
+	uint32_t backgroundRedrawEpoch = 0;
 
 	void rebuildBackgroundWithHexes();
 

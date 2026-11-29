@@ -648,6 +648,13 @@ void BattleFieldController::ensureBackgroundCanvas()
 void BattleFieldController::showBackgroundImageWithHexes(Canvas & canvas)
 {
 	// a colour scheme change flips usesGpuLayer() without touching backgroundNeedsRebuild
+	// after the app was in the background the canvas may have lost what was drawn into it
+	if(backgroundRedrawEpoch != ENGINE->redrawEpoch())
+	{
+		backgroundRedrawEpoch = ENGINE->redrawEpoch();
+		backgroundWithHexes.reset();
+		backgroundNeedsRebuild = true;
+	}
 	if(backgroundNeedsRebuild || backgroundOnGpu != usesGpuLayer())
 		rebuildBackgroundWithHexes();
 
