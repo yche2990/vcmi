@@ -272,6 +272,17 @@ void CViewport::onScrollH(int val)
 // ---------------------------------------------------------------------------
 void CViewport::show(Canvas & to)
 {
+	// [clipdbg] temporary diagnostics
+	{
+		static int viewportShowDebugLines = 0;
+		if(viewportShowDebugLines < 60)
+		{
+			++viewportShowDebugLines;
+			const Rect c = clipRect();
+			logGlobal->info("[clipdbg] viewport show pos %d,%d,%d,%d clipRect %d,%d,%d,%d scrollY %d",
+				pos.x, pos.y, pos.w, pos.h, c.x, c.y, c.w, c.h, scrollY);
+		}
+	}
 	if(vSlider && !vSlider->isDisabled()) vSlider->show(to);
 	if(hSlider && !hSlider->isDisabled()) hSlider->show(to);
 	{
@@ -282,6 +293,18 @@ void CViewport::show(Canvas & to)
 
 void CViewport::showAll(Canvas & to)
 {
+	// [clipdbg] temporary diagnostics
+	{
+		static int viewportDebugLines = 0;
+		if(viewportDebugLines < 100)
+		{
+			++viewportDebugLines;
+			const Rect c = clipRect();
+			logGlobal->info("[clipdbg] viewport showAll pos %d,%d,%d,%d clipRect %d,%d,%d,%d content %d,%d,%d,%d scrollY %d",
+				pos.x, pos.y, pos.w, pos.h, c.x, c.y, c.w, c.h,
+				contentHolder->pos.x, contentHolder->pos.y, contentHolder->pos.w, contentHolder->pos.h, scrollY);
+		}
+	}
 	if(vSlider && !vSlider->isDisabled()) vSlider->showAll(to);
 	if(hSlider && !hSlider->isDisabled()) hSlider->showAll(to);
 	{
