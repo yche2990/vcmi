@@ -135,13 +135,6 @@ void InputSourceTouch::handleEventFingerMotion(const SDL_TouchFingerEvent & tfin
 		}
 		case TouchState::TAP_DOWN_DOUBLE:
 		{
-			if(twoFingerTapCandidate)
-			{
-				const Point moved = convertTouchDistance(std::abs(tfinger.dx), std::abs(tfinger.dy));
-				twoFingerTapMotion += static_cast<float>(moved.x + moved.y);
-				if(twoFingerTapMotion > params.panningSensitivityThreshold * distanceScale(tfinger))
-					twoFingerTapCandidate = false;
-			}
 			emitPinchEvent(tfinger);
 			break;
 		}
@@ -207,10 +200,6 @@ void InputSourceTouch::handleEventFingerDown(const SDL_TouchFingerEvent & tfinge
 			ENGINE->input().setCursorPosition(convertTouchToMouse(tfinger));
 			ENGINE->events().dispatchGesturePanningStarted(lastTapPosition);
 			state = TouchState::TAP_DOWN_DOUBLE;
-			// a second finger joining a steady first one may be a two finger tap
-			twoFingerTapCandidate = true;
-			twoFingerTapStartMs = touchEventTimeMs(tfinger);
-			twoFingerTapMotion = 0;
 			break;
 		}
 		case TouchState::TAP_DOWN_PANNING:
@@ -299,29 +288,6 @@ void InputSourceTouch::handleEventFingerUp(const SDL_TouchFingerEvent & tfinger)
 		}
 		case TouchState::TAP_DOWN_DOUBLE:
 		{
-			// Two fingers lifted soon after touching, without moving: a right click, i.e. the
-			// information popup a long press shows, without waiting for the long press
-			static constexpr uint32_t twoFingerTapMaxMs = 400;
-			if(twoFingerTapCandidate && touchEventTimeMs(tfinger) - twoFingerTapStartMs <= twoFingerTapMaxMs)
-			{
-				twoFingerTapCandidate = false;
-				ENGINE->events().dispatchTouchPress(lastTapPosition, false, params.touchToleranceDistance);
-				ENGINE->events().dispatchGesturePanningEnded(lastTapPosition, lastTapPosition);
-				ENGINE->input().setCursorPosition(lastTapPosition);
-				ENGINE->events().dispatchShowPopup(lastTapPosition, static_cast<int>(params.touchToleranceDistance * distanceScale(tfinger)));
-
-				if(ENGINE->windows().isTopWindowPopup())
-				{
-					hapticFeedback();
-					// like after a long press: the popup stays until the next tap
-					state = countTouchFingers(tfinger.touchID) == 0 ? TouchState::TAP_DOWN_LONG_AWAIT : TouchState::TAP_DOWN_LONG;
-				}
-				else
-					state = TouchState::IDLE; // nothing to show here; a finger still down is ignored
-				break;
-			}
-			twoFingerTapCandidate = false;
-
 			if (countTouchFingers(tfinger.touchID) == 1)
 			{
 				ENGINE->events().dispatchTouchPress(lastTapPosition, false, params.touchToleranceDistance);

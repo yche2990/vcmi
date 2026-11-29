@@ -123,11 +123,6 @@ class InputSourceTouch
 	/// set if current touch is the second tap of a double tap, which allows one finger zoom instead of panning
 	bool doubleTapZoomCandidate;
 
-	/// set while two fingers rest without moving after a short tap - lifting them soon acts as a right click
-	bool twoFingerTapCandidate = false;
-	uint32_t twoFingerTapStartMs = 0;
-	float twoFingerTapMotion = 0;
-
 	std::map<SDL_FingerID, float> motionAccumulatedX;
 	std::map<SDL_FingerID, float> motionAccumulatedY;
 
