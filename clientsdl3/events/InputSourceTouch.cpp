@@ -115,7 +115,8 @@ void InputSourceTouch::handleEventFingerMotion(const SDL_TouchFingerEvent & tfin
 		case TouchState::TAP_DOWN_LONG_AWAIT:
 		{
 			Point distance = convertTouchToMouse(tfinger) - lastTapPosition;
-			if ( std::abs(distance.x) > params.panningSensitivityThreshold || std::abs(distance.y) > params.panningSensitivityThreshold)
+			const double panningThreshold = params.panningSensitivityThreshold * distanceScale(tfinger);
+			if ( std::abs(distance.x) > panningThreshold || std::abs(distance.y) > panningThreshold)
 			{
 				ENGINE->events().dispatchTouchPress(lastTapPosition, false, params.touchToleranceDistance);
 				if (state == TouchState::TAP_DOWN_SHORT)
@@ -188,9 +189,9 @@ void InputSourceTouch::handleEventFingerDown(const SDL_TouchFingerEvent & tfinge
 		case TouchState::IDLE:
 		{
 			lastTapPosition = convertTouchToMouse(tfinger);
-			doubleTapZoomCandidate = touchEventTimeMs(tfinger) - lastLeftClickTimeTicks < params.doubleTouchTimeMilliseconds && (lastTapPosition - lastLeftClickPosition).length() < params.doubleTouchToleranceDistance;
+			doubleTapZoomCandidate = touchEventTimeMs(tfinger) - lastLeftClickTimeTicks < params.doubleTouchTimeMilliseconds && (lastTapPosition - lastLeftClickPosition).length() < params.doubleTouchToleranceDistance * distanceScale(tfinger);
 			ENGINE->input().setCursorPosition(lastTapPosition);
-			ENGINE->events().dispatchTouchPress(lastTapPosition, true, params.touchToleranceDistance);
+			ENGINE->events().dispatchTouchPress(lastTapPosition, true, static_cast<int>(params.touchToleranceDistance * distanceScale(tfinger)));
 			state = TouchState::TAP_DOWN_SHORT;
 			break;
 		}
@@ -250,15 +251,17 @@ void InputSourceTouch::handleEventFingerUp(const SDL_TouchFingerEvent & tfinger)
 		case TouchState::TAP_DOWN_SHORT:
 		{
 			ENGINE->input().setCursorPosition(convertTouchToMouse(tfinger));
-			if(touchEventTimeMs(tfinger) - lastLeftClickTimeTicks < params.doubleTouchTimeMilliseconds && (convertTouchToMouse(tfinger) - lastLeftClickPosition).length() < params.doubleTouchToleranceDistance)
+			const double scale = distanceScale(tfinger);
+			const int tolerance = static_cast<int>(params.touchToleranceDistance * scale);
+			if(touchEventTimeMs(tfinger) - lastLeftClickTimeTicks < params.doubleTouchTimeMilliseconds && (convertTouchToMouse(tfinger) - lastLeftClickPosition).length() < params.doubleTouchToleranceDistance * scale)
 			{
-				ENGINE->events().dispatchMouseDoubleClick(convertTouchToMouse(tfinger), params.touchToleranceDistance);
-				ENGINE->events().dispatchMouseLeftButtonReleased(convertTouchToMouse(tfinger), params.touchToleranceDistance);
+				ENGINE->events().dispatchMouseDoubleClick(convertTouchToMouse(tfinger), tolerance);
+				ENGINE->events().dispatchMouseLeftButtonReleased(convertTouchToMouse(tfinger), tolerance);
 			}
 			else
 			{
-				ENGINE->events().dispatchMouseLeftButtonPressed(convertTouchToMouse(tfinger), params.touchToleranceDistance);
-				ENGINE->events().dispatchMouseLeftButtonReleased(convertTouchToMouse(tfinger), params.touchToleranceDistance);
+				ENGINE->events().dispatchMouseLeftButtonPressed(convertTouchToMouse(tfinger), tolerance);
+				ENGINE->events().dispatchMouseLeftButtonReleased(convertTouchToMouse(tfinger), tolerance);
 				lastLeftClickTimeTicks = touchEventTimeMs(tfinger);
 				lastLeftClickPosition = convertTouchToMouse(tfinger);
 			}
@@ -341,6 +344,23 @@ void InputSourceTouch::handleUpdate()
 Point InputSourceTouch::convertTouchToMouse(const SDL_TouchFingerEvent & tfinger)
 {
 	return ENGINE->screenHandler().convertWindowFractionToLogical(tfinger.x, tfinger.y);
+}
+
+double InputSourceTouch::distanceScale(const SDL_TouchFingerEvent & tfinger)
+{
+	// The touch distances are in interface pixels, so they shrink on the finger as the interface
+	// gets denser - a small display at low scaling, e.g. the outer one of iPhone Duo, turned
+	// slightly shaky taps into panning or double clicks and missed buttons. Keep them at least
+	// as large as the same number of screen points.
+	SDL_Window * window = SDL_GetWindowFromID(tfinger.windowID);
+	int windowWidth = 0;
+	int windowHeight = 0;
+	if(window == nullptr || !SDL_GetWindowSize(window, &windowWidth, &windowHeight) || windowWidth <= 0)
+		return 1.0;
+
+	static constexpr int samplePoints = 100;
+	const double logicalPerPoint = convertTouchDistance(static_cast<float>(samplePoints) / windowWidth, 0).x / static_cast<double>(samplePoints);
+	return std::max(1.0, logicalPerPoint);
 }
 
 Point InputSourceTouch::convertTouchDistance(float dx, float dy)

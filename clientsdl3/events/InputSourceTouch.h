@@ -128,6 +128,8 @@ class InputSourceTouch
 
 	Point convertTouchToMouse(const SDL_TouchFingerEvent & current);
 	Point convertTouchDistance(float dx, float dy);
+	/// how many interface pixels a touch distance setting stands for, at least one per screen point
+	double distanceScale(const SDL_TouchFingerEvent & tfinger);
 
 	void emitPanningEvent(const SDL_TouchFingerEvent & tfinger);
 	void emitPinchEvent(const SDL_TouchFingerEvent & tfinger);
