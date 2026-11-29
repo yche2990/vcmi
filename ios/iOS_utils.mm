@@ -15,6 +15,7 @@
 #import <MobileCoreServices/MobileCoreServices.h>
 #import <objc/message.h>
 #import <sys/utsname.h>
+#import <QuartzCore/CAMetalLayer.h>
 
 namespace
 {
@@ -119,6 +120,22 @@ std::string describeScreens()
 			scene.screen, NSStringFromCGRect(scene.coordinateSpace.bounds), (long)scene.traitCollection.horizontalSizeClass, (long)scene.activationState];
 	else
 		[result appendString:@"no scene"];
+	// where the views that show the picture actually are - the picture came out shifted after folding
+	if (scene)
+		for (UIWindow *window in scene.windows)
+		{
+			[result appendFormat:@"; window frame %@", NSStringFromCGRect(window.frame)];
+			UIView *view = window.rootViewController.view;
+			for (UIView *candidate in (view ? [@[view] arrayByAddingObjectsFromArray:view.subviews] : @[]))
+			{
+				[result appendFormat:@", view %@ frame %@", NSStringFromClass(candidate.class), NSStringFromCGRect(candidate.frame)];
+				if ([candidate.layer isKindOfClass:CAMetalLayer.class])
+				{
+					CAMetalLayer *metal = (CAMetalLayer *)candidate.layer;
+					[result appendFormat:@" metal layer frame %@ drawable %@", NSStringFromCGRect(metal.frame), NSStringFromCGSize(metal.drawableSize)];
+				}
+			}
+		}
 	return result.UTF8String;
 }
 
@@ -141,8 +158,28 @@ void refreshWindowLayout()
 	UIWindowScene *scene = applicationWindowScene();
 	if (!scene)
 		return;
+	// After folding, the window can keep the frame it had on the other display while everything
+	// else already reports the new size, so the picture is shown shifted until the next rotation
+	const CGRect sceneBounds = scene.coordinateSpace.bounds;
 	for (UIWindow *window in scene.windows)
+	{
+		if (!CGRectEqualToRect(window.frame, sceneBounds))
+			window.frame = sceneBounds;
+		UIView *root = window.rootViewController.view;
+		if (root && !CGRectEqualToRect(root.frame, window.bounds))
+			root.frame = window.bounds;
 		layoutViewTree(window);
+		for (UIView *candidate in (root ? [@[root] arrayByAddingObjectsFromArray:root.subviews] : @[]))
+		{
+			if (![candidate.layer isKindOfClass:CAMetalLayer.class])
+				continue;
+			CAMetalLayer *metal = (CAMetalLayer *)candidate.layer;
+			const CGFloat scale = candidate.contentScaleFactor;
+			const CGSize wanted = CGSizeMake(candidate.bounds.size.width * scale, candidate.bounds.size.height * scale);
+			if (!CGSizeEqualToSize(metal.drawableSize, wanted))
+				metal.drawableSize = wanted;
+		}
+	}
 }
 
 bool isTestFlightBuild()
