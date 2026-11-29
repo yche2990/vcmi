@@ -15,6 +15,7 @@
 #include "../lib/VCMIDirs.h"
 
 #include <QApplication>
+#include <QScreen>
 
 // Conan workaround https://github.com/conan-io/conan-center-index/issues/13332
 #ifdef VCMI_IOS
@@ -74,6 +75,33 @@ int MAIN_EXPORT main(int argc, char * argv[])
 #endif
 
 	launcher::prepare();
+
+#ifdef VCMI_IOS
+	// A phone's small display (e.g. the outer one of iPhone Duo) can't fit the launcher at the system's
+	// text size, so use a smaller font there, following the display the app is on as the phone folds
+	if(auto * screen = QGuiApplication::primaryScreen())
+	{
+		const QFont defaultFont = QApplication::font();
+		auto updateFont = [defaultFont](const QRect & geometry)
+		{
+			static constexpr int smallDisplayMaximalSide = 600;
+			static constexpr double smallDisplayFontScale = 0.85;
+
+			QFont font = defaultFont;
+			if(std::min(geometry.width(), geometry.height()) < smallDisplayMaximalSide)
+			{
+				if(defaultFont.pointSizeF() > 0)
+					font.setPointSizeF(defaultFont.pointSizeF() * smallDisplayFontScale);
+				else if(defaultFont.pixelSize() > 0)
+					font.setPixelSize(std::lround(defaultFont.pixelSize() * smallDisplayFontScale));
+			}
+			if(font != QApplication::font())
+				QApplication::setFont(font);
+		};
+		updateFont(screen->geometry());
+		QObject::connect(screen, &QScreen::geometryChanged, &app, updateFont);
+	}
+#endif
 
 #ifdef VCMI_ANDROID
 	if (qgetenv("VCMI_LAUNCH_MAP_EDITOR") == "1")
