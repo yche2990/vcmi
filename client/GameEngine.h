@@ -64,12 +64,22 @@ private:
 	static constexpr auto maxFrameSkipDuration = std::chrono::milliseconds(100);
 	std::chrono::steady_clock::time_point lastFrameRendered = std::chrono::steady_clock::now();
 
+	/// set while the app is in the background, e.g. on iOS while the turns of other players go on there
+	std::atomic<bool> inBackground = false;
+
 	void updateFrame();
+	/// game logic of a frame without drawing it, for while the app is in the background
+	void updateFrameInBackground();
 	void handleEvents(); //takes events from queue and calls interested objects
 	void drawPerformanceOverlay(); // draws box with additional infos (e.g. fps)
 
 public:
 	std::mutex interfaceMutex;
+
+	/// While in the background nothing is drawn - iOS does not let an app use the GPU there - but
+	/// timers keep running, so that animations the network thread waits for still finish
+	void setInBackground(bool background);
+	bool isInBackground() const { return inBackground; }
 
 	/// returns current position of mouse cursor, relative to vcmi window
 	const Point & getCursorPosition() const;

@@ -319,6 +319,16 @@ void InputHandler::preprocessEvent(const SDL_Event & ev)
 	{
 		std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
 		ENGINE->user().onAppPaused();
+#ifdef VCMI_IOS
+		ENGINE->setInBackground(true);
+#endif
+		return;
+	}
+	else if(ev.type == SDL_EVENT_DID_ENTER_FOREGROUND)
+	{
+#ifdef VCMI_IOS
+		ENGINE->setInBackground(false);
+#endif
 		return;
 	}
 	else if(ev.type == SDL_EVENT_KEY_DOWN)

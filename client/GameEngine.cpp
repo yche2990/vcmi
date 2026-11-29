@@ -113,11 +113,34 @@ void GameEngine::fakeMouseMove()
 	});
 }
 
+void GameEngine::setInBackground(bool background)
+{
+	const bool wasInBackground = inBackground.exchange(background);
+
+	// whatever happened meanwhile was never drawn
+	if(wasInBackground && !background)
+		dispatchMainThread([](){ ENGINE->windows().totalRedraw(); });
+}
+
+void GameEngine::updateFrameInBackground()
+{
+	std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+	engineUser->onUpdate();
+	handleEvents();
+}
+
 [[noreturn]] void GameEngine::mainLoop()
 {
 	for (;;)
 	{
 		input().fetchEvents();
+
+		if(inBackground)
+		{
+			updateFrameInBackground();
+			std::this_thread::sleep_for(std::chrono::milliseconds(20));
+			continue;
+		}
 
 		// A frame with nothing new to show would still hold interfaceMutex, which is the lock the
 		// network thread needs to produce the next one. The time bound is only a safety net.

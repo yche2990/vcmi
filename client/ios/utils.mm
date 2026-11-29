@@ -13,6 +13,8 @@
 #include "iOS_utils.h"
 
 #import <UIKit/UIKit.h>
+#import <BackgroundTasks/BackgroundTasks.h>
+#import <UserNotifications/UserNotifications.h>
 
 #include "../../lib/VCMIDirs.h"
 
@@ -101,5 +103,174 @@ void startMemoryLogging()
 			std::this_thread::sleep_for(std::chrono::milliseconds(500));
 		}
 	}).detach();
+}
+}
+
+namespace
+{
+NSObject * backgroundTurnsLock = [NSObject new];
+bool backgroundTurnsRegistered = false;
+bool backgroundTurnsWanted = false;
+int64_t backgroundTurnsTotal = 0;
+int64_t backgroundTurnsDone = 0;
+NSString * backgroundTurnsSubtitle = @"";
+BGTask * backgroundTurnsTask = nil; // a BGContinuedProcessingTask
+
+NSString * toNSString(const std::string & text)
+{
+	return [NSString stringWithUTF8String:text.c_str()] ?: @"";
+}
+
+/// Must be covered by BGTaskSchedulerPermittedIdentifiers ("<bundle id at build time>.*") and start
+/// with the bundle id - which sideloading may extend, so it is taken at run time
+NSString * backgroundTurnsIdentifier()
+{
+	return [NSBundle.mainBundle.bundleIdentifier stringByAppendingString:@".turns"];
+}
+
+API_AVAILABLE(ios(26.0)) void applyBackgroundTurnsProgress(BGContinuedProcessingTask * task)
+{
+	task.progress.totalUnitCount = std::max<int64_t>(backgroundTurnsTotal, 1);
+	task.progress.completedUnitCount = std::min(backgroundTurnsDone, task.progress.totalUnitCount);
+	[task updateTitle:task.title subtitle:backgroundTurnsSubtitle];
+}
+
+API_AVAILABLE(ios(26.0)) bool registerBackgroundTurns()
+{
+	if(backgroundTurnsRegistered)
+		return true;
+
+	@try
+	{
+		backgroundTurnsRegistered = [BGTaskScheduler.sharedScheduler registerForTaskWithIdentifier:backgroundTurnsIdentifier() usingQueue:nil launchHandler:^(BGTask * task)
+		{
+			auto * continued = ((BGContinuedProcessingTask *)task);
+			bool finishNow = false;
+			@synchronized(backgroundTurnsLock)
+			{
+				if(backgroundTurnsWanted)
+				{
+					backgroundTurnsTask = continued;
+					applyBackgroundTurnsProgress(continued);
+				}
+				else
+					finishNow = true;
+			}
+			if(finishNow)
+			{
+				[continued setTaskCompletedWithSuccess:YES];
+				return;
+			}
+
+			continued.expirationHandler = ^{
+				@synchronized(backgroundTurnsLock)
+				{
+					if(backgroundTurnsTask == continued)
+						backgroundTurnsTask = nil;
+				}
+				logGlobal->info("iOS stopped running the other players' turns in the background");
+				[continued setTaskCompletedWithSuccess:NO];
+			};
+		}];
+	}
+	@catch(NSException * exception)
+	{
+		logGlobal->warn("Cannot register the background turns task: %s", exception.reason.UTF8String ?: "");
+		backgroundTurnsRegistered = false;
+	}
+	return backgroundTurnsRegistered;
+}
+}
+
+namespace iOS_utils
+{
+void beginBackgroundTurns(int totalTurns, const std::string & title, const std::string & subtitle)
+{
+	if(@available(iOS 26.0, *))
+	{
+		@synchronized(backgroundTurnsLock)
+		{
+			backgroundTurnsTotal = totalTurns;
+			backgroundTurnsDone = 0;
+			backgroundTurnsSubtitle = toNSString(subtitle);
+
+			if(backgroundTurnsWanted)
+			{
+				if(backgroundTurnsTask)
+					applyBackgroundTurnsProgress(((BGContinuedProcessingTask *)backgroundTurnsTask));
+				return;
+			}
+
+			if(!registerBackgroundTurns())
+				return;
+
+			backgroundTurnsWanted = true;
+		}
+
+		// asked once, while the app is on screen, so that "your turn" can be shown later
+		[UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound) completionHandler:^(BOOL granted, NSError * error) { (void)granted; (void)error; }];
+
+		auto * request = [[BGContinuedProcessingTaskRequest alloc] initWithIdentifier:backgroundTurnsIdentifier() title:toNSString(title) subtitle:toNSString(subtitle)];
+		request.strategy = BGContinuedProcessingTaskRequestSubmissionStrategyFail;
+
+		NSError * error = nil;
+		if(![BGTaskScheduler.sharedScheduler submitTaskRequest:request error:&error])
+		{
+			logGlobal->warn("iOS did not accept the background turns task: %s", error.localizedDescription.UTF8String ?: "");
+			@synchronized(backgroundTurnsLock)
+			{
+				backgroundTurnsWanted = false;
+			}
+			return;
+		}
+		logGlobal->info("Other players' turns may continue in the background (%d turns)", totalTurns);
+	}
+}
+
+void updateBackgroundTurns(int finishedTurns, const std::string & subtitle)
+{
+	if(@available(iOS 26.0, *))
+	{
+		@synchronized(backgroundTurnsLock)
+		{
+			backgroundTurnsDone = finishedTurns;
+			backgroundTurnsSubtitle = toNSString(subtitle);
+			if(backgroundTurnsTask)
+				applyBackgroundTurnsProgress(((BGContinuedProcessingTask *)backgroundTurnsTask));
+		}
+	}
+}
+
+void endBackgroundTurns(const std::string & notificationText, bool appInBackground)
+{
+	if(@available(iOS 26.0, *))
+	{
+		BGTask * task = nil;
+		bool wasWanted = false;
+		@synchronized(backgroundTurnsLock)
+		{
+			wasWanted = backgroundTurnsWanted;
+			backgroundTurnsWanted = false;
+			task = backgroundTurnsTask;
+			backgroundTurnsTask = nil;
+			if(task)
+			{
+				auto * continued = ((BGContinuedProcessingTask *)task);
+				continued.progress.completedUnitCount = continued.progress.totalUnitCount;
+			}
+		}
+		if(task)
+			[task setTaskCompletedWithSuccess:YES];
+
+		if(!wasWanted || notificationText.empty() || !appInBackground)
+			return;
+
+		auto * content = [UNMutableNotificationContent new];
+		content.title = @"VCMI";
+		content.body = toNSString(notificationText);
+		content.sound = UNNotificationSound.defaultSound;
+		auto * request = [UNNotificationRequest requestWithIdentifier:@"vcmi.yourTurn" content:content trigger:nil];
+		[UNUserNotificationCenter.currentNotificationCenter addNotificationRequest:request withCompletionHandler:nil];
+	}
 }
 }

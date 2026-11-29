@@ -48,6 +48,10 @@
 #include "../lib/GameConstants.h"
 #include "../lib/CPlayerState.h"
 
+#ifdef VCMI_IOS
+#include "ios/utils.h"
+#endif
+
 // TODO: as Tow suggested these template should all be part of CClient
 // This will require rework spectator interface properly though
 
@@ -997,9 +1001,71 @@ void ApplyClientNetPackVisitor::visitPlayerBlocked(PlayerBlocked & pack)
 	callInterfaceIfPresent(cl, pack.player, &IGameEventsReceiver::playerBlocked, pack.reason, pack.startOrEnd == PlayerBlocked::BLOCKADE_STARTED);
 }
 
+#ifdef VCMI_IOS
+// The turns of the other players may go on in the background (iOS 26+), as a task whose progress
+// iOS shows - started when the local player ends the turn, finished when it is theirs again
+namespace
+{
+bool backgroundTurnsActive = false;
+int backgroundTurnsFinished = 0;
+
+bool chineseTexts()
+{
+	return settings["general"]["language"].String() == "chinese";
+}
+
+void onPlayerEndsTurnForBackground(const PlayerColor & player)
+{
+	if(!GAME->interface() || !GAME->interface()->cb || player != GAME->interface()->playerID)
+		return;
+
+	int others = 0;
+	for(const auto & color : PlayerColor::ALL_PLAYERS())
+		if(color != player && GAME->interface()->cb->getPlayerStatus(color) == EPlayerStatus::INGAME)
+			++others;
+	if(others == 0)
+		return;
+
+	backgroundTurnsActive = true;
+	backgroundTurnsFinished = 0;
+	iOS_utils::beginBackgroundTurns(others,
+		chineseTexts() ? "其他玩家的回合" : "Other players' turns",
+		chineseTexts() ? "等待其他玩家" : "Waiting for the other players");
+}
+
+void onPlayerStartsTurnForBackground(const PlayerColor & player)
+{
+	if(!backgroundTurnsActive)
+		return;
+
+	if(GAME->interface() && player == GAME->interface()->playerID)
+	{
+		backgroundTurnsActive = false;
+		iOS_utils::endBackgroundTurns(chineseTexts() ? "轮到你了" : "It is your turn", ENGINE->isInBackground());
+		return;
+	}
+
+	++backgroundTurnsFinished;
+	static const std::map<std::string, std::string> chineseColours = {
+		{"red", "红"}, {"blue", "蓝"}, {"tan", "棕"}, {"green", "绿"},
+		{"orange", "橙"}, {"purple", "紫"}, {"teal", "青"}, {"pink", "粉"}
+	};
+	std::string name = player.toString();
+	if(chineseTexts() && chineseColours.count(name))
+		name = chineseColours.at(name) + "色";
+	iOS_utils::updateBackgroundTurns(backgroundTurnsFinished - 1,
+		chineseTexts() ? "玩家 " + name + " 的回合" : "Turn of player " + name);
+}
+}
+#endif
+
 void ApplyClientNetPackVisitor::visitPlayerStartsTurn(PlayerStartsTurn & pack)
 {
 	logNetwork->debug("Server gives turn to %s", pack.player.toString());
+
+#ifdef VCMI_IOS
+	onPlayerStartsTurnForBackground(pack.player);
+#endif
 
 	callAllInterfaces(cl, &IGameEventsReceiver::playerStartsTurn, pack.player);
 	callOnlyThatInterface(cl, pack.player, &CGameInterface::yourTurn, pack.questionID);
@@ -1010,6 +1076,10 @@ void ApplyClientNetPackVisitor::visitPlayerEndsTurn(PlayerEndsTurn & pack)
 	logNetwork->debug("Server ends turn of %s", pack.player.toString());
 
 	callAllInterfaces(cl, &IGameEventsReceiver::playerEndsTurn, pack.player);
+
+#ifdef VCMI_IOS
+	onPlayerEndsTurnForBackground(pack.player);
+#endif
 
 	if(!settings["session"]["aiSolo"].Bool() || !GAME->interface() || GAME->interface()->playerID != pack.player)
 		return;
