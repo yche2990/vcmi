@@ -464,7 +464,6 @@ elseif(IOS)
 		iOS_utils
 		"-framework BackgroundTasks"
 		"-framework UserNotifications"
-		"-framework AVFoundation"
 	)
 endif()
 

@@ -168,13 +168,6 @@ void GameEngine::updateFrameInBackground()
 				MapViewCache::releaseAllCanvases();
 				screenHandler().clearReleasedLayers();
 				iOS_utils::logMemoryStage("entered the background, caches released");
-				if(settings["general"]["backgroundKeepAlive"].Bool())
-				{
-					// the app keeps running in the background then, so the game itself must go quiet
-					music().setVolume(0);
-					sound().setVolume(0);
-					iOS_utils::setKeepAliveAudio(true);
-				}
 #endif
 			}
 			wasDrawingSuspended = true;
@@ -194,12 +187,6 @@ void GameEngine::updateFrameInBackground()
 			// back in the running game: nothing to offer on the next launch
 			iOS_utils::forgetResumeSave();
 			iOS_utils::logMemoryStage("back from the background");
-			if(settings["general"]["backgroundKeepAlive"].Bool())
-			{
-				music().setVolume(settings["general"]["music"].Integer());
-				sound().setVolume(settings["general"]["sound"].Integer());
-				iOS_utils::setKeepAliveAudio(true); // restarts it if a call or another app stopped it
-			}
 #endif
 			// the window size changes made in the background were skipped, see InputHandler; passing
 			// true keeps the window and rebuilds the buffers only if they no longer fit it

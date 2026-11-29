@@ -421,8 +421,6 @@ int main(int argc, char * argv[])
 			bool playIntroVideo = !vm.count("battle") && !vm.count("nointro") && settings["video"]["showIntro"].Bool();
 #ifdef VCMI_IOS
 			iOS_utils::logMemoryStage("game data loaded, main menu");
-			if(settings["general"]["backgroundKeepAlive"].Bool())
-				iOS_utils::setKeepAliveAudio(true);
 
 			// the system closed the app while it was in the background: offer the save made on leaving
 			const std::string resumeSave = iOS_utils::takeResumeSave();

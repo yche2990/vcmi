@@ -30,10 +30,6 @@
 #include "../../../lib/filesystem/ResourcePath.h"
 #include "../../../lib/GameLibrary.h"
 
-#ifdef VCMI_IOS
-#include "../../ios/utils.h"
-#endif
-
 static void setIntSetting(std::string group, std::string field, int value)
 {
 	Settings entry = settings.write[group][field];
@@ -111,11 +107,6 @@ GeneralOptionsTab::GeneralOptionsTab()
 	addConditional("mobile", false);
 	addConditional("desktop", true);
 #endif
-#ifdef VCMI_IOS
-	addConditional("ios", true);
-#else
-	addConditional("ios", false);
-#endif
 
 	const JsonNode config(JsonPath::builtin("config/widgets/settings/generalOptionsTab.json"));
 	addCallback("spellbookAnimationChanged", [](bool value)
@@ -169,13 +160,6 @@ GeneralOptionsTab::GeneralOptionsTab()
 	addCallback("hapticFeedbackChanged", [](bool value)
 	{
 		setBoolSetting("general", "hapticFeedback", value);
-	});
-	addCallback("backgroundKeepAliveChanged", [](bool value)
-	{
-		setBoolSetting("general", "backgroundKeepAlive", value);
-#ifdef VCMI_IOS
-		iOS_utils::setKeepAliveAudio(value);
-#endif
 	});
 	addCallback("enableOverlayChanged", [](bool value)
 	{
@@ -248,10 +232,6 @@ GeneralOptionsTab::GeneralOptionsTab()
 	std::shared_ptr<CToggleButton> hapticFeedbackCheckbox = widget<CToggleButton>("hapticFeedbackCheckbox");
 	if (hapticFeedbackCheckbox)
 		hapticFeedbackCheckbox->setSelected(settings["general"]["hapticFeedback"].Bool());
-
-	std::shared_ptr<CToggleButton> backgroundKeepAliveCheckbox = widget<CToggleButton>("backgroundKeepAliveCheckbox");
-	if (backgroundKeepAliveCheckbox)
-		backgroundKeepAliveCheckbox->setSelected(settings["general"]["backgroundKeepAlive"].Bool());
 
 	std::shared_ptr<CToggleButton> enableOverlayCheckbox = widget<CToggleButton>("enableOverlayCheckbox");
 	if (enableOverlayCheckbox)

@@ -24,10 +24,6 @@ void startMemoryLogging();
 /// Writes a line with the memory used right now, named after what just happened (loading done, game started...)
 void logMemoryStage(const std::string & stage);
 
-/// Plays silence while the setting is on, so that iOS treats the app as one playing audio and is far less
-/// likely to end it while it is in the background. Game sounds are muted in the background meanwhile.
-void setKeepAliveAudio(bool enabled);
-bool isKeepAliveAudioOn();
 
 /// The save made on leaving for the background, offered again on the next launch if the system closed the app
 /// in the background meanwhile. Forgotten when the player comes back to the running game.

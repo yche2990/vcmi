@@ -22,7 +22,6 @@
 #include <mach/mach.h>
 #include <os/proc.h>
 #include <malloc/malloc.h>
-#import <AVFoundation/AVFoundation.h>
 
 namespace
 {
@@ -393,74 +392,6 @@ void endBackgroundBattle(const std::string & notificationText, bool appInBackgro
 			return;
 	}
 	endBackgroundTurns(notificationText, appInBackground);
-}
-
-namespace
-{
-AVAudioEngine * keepAliveEngine = nil;
-AVAudioPlayerNode * keepAlivePlayer = nil;
-}
-
-bool isKeepAliveAudioOn()
-{
-	return keepAliveEngine != nil && keepAliveEngine.isRunning;
-}
-
-void setKeepAliveAudio(bool enabled)
-{
-	auto * session = AVAudioSession.sharedInstance;
-	NSError * error = nil;
-
-	if(!enabled)
-	{
-		if(!keepAliveEngine)
-			return;
-		[keepAlivePlayer stop];
-		[keepAliveEngine stop];
-		keepAlivePlayer = nil;
-		keepAliveEngine = nil;
-		// back to what the game uses on its own, see ScreenHandler
-		if(settings["general"]["ignoreMuteSwitch"].Bool())
-			[session setCategory:AVAudioSessionCategoryPlayback error:&error];
-		else
-			[session setCategory:AVAudioSessionCategoryAmbient error:&error];
-		logGlobal->info("Background keep-alive audio stopped");
-		return;
-	}
-
-	if(isKeepAliveAudioOn())
-		return;
-
-	// playing audio in the background needs this category; mixing keeps other apps' music playing
-	if(![session setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:&error] || ![session setActive:YES error:&error])
-	{
-		logGlobal->warn("Background keep-alive audio: audio session refused: %s", error.localizedDescription.UTF8String ?: "");
-		return;
-	}
-
-	if(!keepAliveEngine)
-	{
-		keepAliveEngine = [AVAudioEngine new];
-		keepAlivePlayer = [AVAudioPlayerNode new];
-		[keepAliveEngine attachNode:keepAlivePlayer];
-		auto * format = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:22050 channels:1];
-		[keepAliveEngine connect:keepAlivePlayer to:keepAliveEngine.mainMixerNode format:format];
-
-		auto * silence = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:22050];
-		silence.frameLength = 22050;
-		std::memset(silence.floatChannelData[0], 0, sizeof(float) * 22050);
-		[keepAlivePlayer scheduleBuffer:silence atTime:nil options:AVAudioPlayerNodeBufferLoops completionHandler:nil];
-	}
-
-	if(![keepAliveEngine startAndReturnError:&error])
-	{
-		logGlobal->warn("Background keep-alive audio did not start: %s", error.localizedDescription.UTF8String ?: "");
-		keepAlivePlayer = nil;
-		keepAliveEngine = nil;
-		return;
-	}
-	[keepAlivePlayer play];
-	logGlobal->info("Background keep-alive audio playing");
 }
 
 namespace
