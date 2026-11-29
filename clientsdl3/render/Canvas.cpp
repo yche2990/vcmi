@@ -679,10 +679,10 @@ CanvasClipRectGuard::CanvasClipRectGuard(Canvas & canvas, const Rect & rect): su
 		SDL_SetRenderClipRect(renderer, &clip);
 
 		// [clipdbg] temporary diagnostics for clipping that does not hold on iOS (Metal)
-		// only distinct rectangles, so that the adventure map redrawn every frame does not use up the budget
-		static std::set<std::tuple<int, int, int, int, int>> clipDebugSeen;
-		if(rect.h >= 100 && clipDebugSeen.size() < 400 && clipDebugSeen.emplace(rect.x, rect.y, rect.w, rect.h, hadClipRect ? 1 : 0).second)
+		static int clipDebugLines = 0;
+		if(rect.h >= 100 && clipDebugLines < 400)
 		{
+			++clipDebugLines;
 			SDL_Rect readBack{};
 			SDL_GetRenderClipRect(renderer, &readBack);
 			float texW = 0, texH = 0;
@@ -702,9 +702,10 @@ CanvasClipRectGuard::CanvasClipRectGuard(Canvas & canvas, const Rect & rect): su
 	CSDL_Ext::setClipRect(surf, oldRect.intersect(scaled));
 
 	// [clipdbg] temporary diagnostics, surface-backed canvas
-	static std::set<std::tuple<int, int, int, int>> clipDebugSurfaceSeen;
-	if(rect.h >= 100 && clipDebugSurfaceSeen.size() < 200 && clipDebugSurfaceSeen.emplace(rect.x, rect.y, rect.w, rect.h).second)
+	static int clipDebugSurfaceLines = 0;
+	if(rect.h >= 100 && clipDebugSurfaceLines < 200)
 	{
+		++clipDebugSurfaceLines;
 		Rect now;
 		CSDL_Ext::getClipRect(surf, now);
 		logGlobal->info("[clipdbg] surface rect %d,%d,%d,%d scaled %d,%d,%d,%d renderArea %d,%d,%d,%d old %d,%d,%d,%d now %d,%d,%d,%d surf %dx%d",
