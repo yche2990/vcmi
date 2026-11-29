@@ -45,6 +45,10 @@
 #include "../lib/VCMIDirs.h"
 
 #include <boost/program_options.hpp>
+
+#ifdef VCMI_IOS
+#include "../client/ios/utils.h"
+#endif
 #include <vstd/StringUtils.h>
 
 #ifdef VCMI_SDL3
@@ -315,6 +319,9 @@ int main(int argc, char * argv[])
 	// Initialize logging based on settings
 	logConfigurator.configure();
 	logGlobal->debug("settings = %s", settings.toJsonNode().toString());
+#ifdef VCMI_IOS
+	iOS_utils::startMemoryLogging();
+#endif
 
 	try
 	{

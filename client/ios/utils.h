@@ -17,4 +17,8 @@ void showLoadingIndicator();
 void hideLoadingIndicator();
 
 void hapticFeedback();
+
+/// Periodically records how much memory the app uses and how much iOS still allows it, so that
+/// a termination by the system for using too much memory (which leaves no crash report) can be told apart
+void startMemoryLogging();
 }
