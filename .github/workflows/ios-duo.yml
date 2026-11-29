@@ -76,6 +76,14 @@ jobs:
       run: |
         cd "$BUILD_DIR"
         cpack -C RelWithDebInfo
+        # Embed the increased-memory-limit entitlement (ad-hoc signature) so that AltStore/SideStore
+        # carry it into their own signature: with ~4000 mods the game reaches the default 3.3 GB limit
+        ipa="$VCMI_PACKAGE_FILE_NAME.ipa"
+        rm -rf ipa-sign && mkdir ipa-sign && (cd ipa-sign && unzip -q "../$ipa")
+        app=$(ls -d ipa-sign/Payload/*.app)
+        codesign --force --sign - --entitlements "$GITHUB_WORKSPACE/clientapp/ios/vcmiclient.entitlements" "$app"
+        codesign -d --entitlements - "$app"
+        rm "$ipa" && (cd ipa-sign && zip -qry "../$ipa" Payload)
         ls -la
 
     - name: Upload IPA
