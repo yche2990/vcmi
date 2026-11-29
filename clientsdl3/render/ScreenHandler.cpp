@@ -89,7 +89,7 @@ std::tuple<int, int> ScreenHandler::getSupportedScalingRange() const
 	// arbitrary limit on *downscaling*. Allow some downscaling, if requested by user. Should be generally limited to 100+ for all but few devices
 	static constexpr double minimalScaling = 50;
 
-	Point renderResolution = getRenderResolution();
+	Point renderResolution = getSafeRenderArea().dimensions();
 	double reservedAreaWidth = settings["video"]["reservedWidth"].Float();
 	Point availableResolution = Point(renderResolution.x * (1 - reservedAreaWidth), renderResolution.y);
 	if(renderResolution.x < renderResolution.y) // reserved in portrait mode
@@ -115,8 +115,9 @@ Rect ScreenHandler::convertLogicalPointsToWindow(const Rect & input) const
 	float x1;
 	float y1;
 
-	SDL_RenderCoordinatesToWindow(renderer, input.x * scaling, input.y * scaling, &x0, &y0);
-	SDL_RenderCoordinatesToWindow(renderer, (input.x + input.w) * scaling, (input.y + input.h) * scaling, &x1, &y1);
+	Point offset = presentationArea.topLeft();
+	SDL_RenderCoordinatesToWindow(renderer, input.x * scaling + offset.x, input.y * scaling + offset.y, &x0, &y0);
+	SDL_RenderCoordinatesToWindow(renderer, (input.x + input.w) * scaling + offset.x, (input.y + input.h) * scaling + offset.y, &x1, &y1);
 
 	Rect result;
 	result.x = x0;
@@ -125,6 +126,79 @@ Rect ScreenHandler::convertLogicalPointsToWindow(const Rect & input) const
 	result.h = y1 - y0;
 
 	return result;
+}
+
+Point ScreenHandler::convertWindowFractionToLogical(float x, float y) const
+{
+	Point inPresentation(static_cast<int>(x * presentationSize.x), static_cast<int>(y * presentationSize.y));
+	return (inPresentation - presentationArea.topLeft()) / getScalingFactor();
+}
+
+Point ScreenHandler::getPresentationOffset() const
+{
+	return presentationArea.topLeft();
+}
+
+Rect ScreenHandler::getSafeRenderArea() const
+{
+	Point renderResolution = getRenderResolution();
+	Rect fullArea(Point(0, 0), renderResolution);
+
+	SDL_Rect safeArea;
+	int windowWidth = 0;
+	int windowHeight = 0;
+	if(mainWindow == nullptr || !SDL_GetWindowSafeArea(mainWindow, &safeArea) || !SDL_GetWindowSize(mainWindow, &windowWidth, &windowHeight))
+		return fullArea;
+
+	if(windowWidth <= 0 || windowHeight <= 0 || safeArea.w <= 0 || safeArea.h <= 0)
+		return fullArea;
+
+	// the safe area is in window coordinates, the render output may have more pixels (high-DPI)
+	double scaleX = static_cast<double>(renderResolution.x) / windowWidth;
+	double scaleY = static_cast<double>(renderResolution.y) / windowHeight;
+
+	Rect result;
+	result.x = static_cast<int>(std::lround(safeArea.x * scaleX));
+	result.y = static_cast<int>(std::lround(safeArea.y * scaleY));
+	result.w = static_cast<int>(std::lround(safeArea.w * scaleX));
+	result.h = static_cast<int>(std::lround(safeArea.h * scaleY));
+	return result.intersect(fullArea);
+}
+
+void ScreenHandler::setupPresentation(const Point & screenSize)
+{
+	SDL_Renderer * renderer = GpuResources::get().renderer();
+	Point renderResolution = getRenderResolution();
+	Rect safeArea = getSafeRenderArea();
+
+	presentationSize = screenSize;
+	presentationArea = Rect(Point(0, 0), screenSize);
+
+	if(safeArea == Rect(Point(0, 0), renderResolution))
+	{
+		SDL_SetRenderLogicalPresentation(renderer, screenSize.x, screenSize.y, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+		return;
+	}
+
+	// SDL can only center the logical presentation in the whole render output, while the safe area
+	// may be off center (e.g. a camera strip on one side). So present a larger canvas that covers the
+	// whole output at the scale the screen fits the safe area with, and put the screen in its safe part.
+	double scale = std::min(static_cast<double>(safeArea.w) / screenSize.x, static_cast<double>(safeArea.h) / screenSize.y);
+
+	presentationSize.x = std::max(screenSize.x, static_cast<int>(std::lround(renderResolution.x / scale)));
+	presentationSize.y = std::max(screenSize.y, static_cast<int>(std::lround(renderResolution.y / scale)));
+
+	Point safeOrigin(static_cast<int>(std::lround(safeArea.x / scale)), static_cast<int>(std::lround(safeArea.y / scale)));
+	Point safeSize(static_cast<int>(std::lround(safeArea.w / scale)), static_cast<int>(std::lround(safeArea.h / scale)));
+	Point origin = safeOrigin + (safeSize - screenSize) / 2;
+	origin.x = std::clamp(origin.x, 0, presentationSize.x - screenSize.x);
+	origin.y = std::clamp(origin.y, 0, presentationSize.y - screenSize.y);
+	presentationArea = Rect(origin, screenSize);
+
+	SDL_SetRenderLogicalPresentation(renderer, presentationSize.x, presentationSize.y, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+	logGlobal->info("Screen %dx%d presented at %d,%d of %dx%d to keep within the safe area %d,%d %dx%d of %dx%d",
+		screenSize.x, screenSize.y, origin.x, origin.y, presentationSize.x, presentationSize.y,
+		safeArea.x, safeArea.y, safeArea.w, safeArea.h, renderResolution.x, renderResolution.y);
 }
 
 int ScreenHandler::getInterfaceScalingPercentage() const
@@ -154,7 +228,7 @@ int ScreenHandler::getInterfaceScalingPercentage() const
 
 Point ScreenHandler::getPreferredLogicalResolution() const
 {
-	Point renderResolution = getRenderResolution();
+	Point renderResolution = getSafeRenderArea().dimensions();
 	double reservedAreaWidth = settings["video"]["reservedWidth"].Float();
 
 	int scaling = getInterfaceScalingPercentage();
@@ -561,7 +635,7 @@ void ScreenHandler::initializeScreenBuffers()
 
 	auto logicalSize = getPreferredLogicalResolution() * getScalingFactor();
 	SDL_SetRenderTarget(renderer, nullptr);
-	SDL_SetRenderLogicalPresentation(renderer, logicalSize.x, logicalSize.y, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+	setupPresentation(logicalSize);
 
 	screen = SDL_CreateSurface(logicalSize.x, logicalSize.y, SDL_PIXELFORMAT_ARGB8888);
 	if(nullptr == screen)
@@ -583,6 +657,7 @@ void ScreenHandler::initializeScreenBuffers()
 
 	initializeLayerTextures(logicalSize);
 	buffersRenderResolution = getRenderResolution();
+	buffersSafeArea = getSafeRenderArea();
 
 	clearScreen();
 }
@@ -684,7 +759,7 @@ bool ScreenHandler::onScreenResize(bool keepWindowResolution)
 	{
 		// SDL reports one window change as up to two events, so the second one asks to rebuild
 		// buffers that already match the window - doing so would only flicker
-		if (screen != nullptr && getRenderResolution() == buffersRenderResolution)
+		if (screen != nullptr && getRenderResolution() == buffersRenderResolution && getSafeRenderArea() == buffersSafeArea)
 			return false;
 
 		// the stored resolution is the windowed one, so a fullscreen window must not overwrite it
@@ -1030,7 +1105,7 @@ void ScreenHandler::updateScreenTexture()
 	// A window change SDL applied late leaves the buffers sized for the previous window,
 	// which the renderer then letterboxes into the current one. Events alone do not catch
 	// every such case, so the size is reconciled once per frame instead.
-	if(screen != nullptr && getRenderResolution() != buffersRenderResolution)
+	if(screen != nullptr && (getRenderResolution() != buffersRenderResolution || !(getSafeRenderArea() == buffersSafeArea)))
 	{
 		ENGINE->onScreenResize(true, true);
 		return;
@@ -1106,6 +1181,8 @@ void ScreenHandler::composeFrame() const
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 	SDL_RenderClear(renderer);
 
+	const SDL_FRect screenArea = CSDL_Ext::toSDLFloat(presentationArea);
+
 	for(size_t i = 0; i < layerTextures.size(); ++i)
 	{
 		// The canvas registered for this layer comes first, so that whatever the layer itself
@@ -1126,17 +1203,17 @@ void ScreenHandler::composeFrame() const
 			SDL_SetTextureScaleMode(presented.source, presentedScaleMode);
 
 			SDL_FRect from = CSDL_Ext::toSDLFloat(region.source);
-			SDL_FRect to = CSDL_Ext::toSDLFloat(region.target);
+			SDL_FRect to = CSDL_Ext::toSDLFloat(region.target + presentationArea.topLeft());
 
 			if(!SDL_RenderTexture(renderer, presented.source, &from, &to))
 				logGlobal->error("Failed to compose a presented canvas region: %s", SDL_GetError());
 		}
 
 		if(layerTextures[i] && layerActive[i])
-			SDL_RenderTexture(renderer, layerTextures[i], nullptr, nullptr);
+			SDL_RenderTexture(renderer, layerTextures[i], nullptr, &screenArea);
 	}
 
-	SDL_RenderTexture(renderer, isGpuRenderingEnabled() ? screenTarget : screenTexture, nullptr, nullptr);
+	SDL_RenderTexture(renderer, isGpuRenderingEnabled() ? screenTarget : screenTexture, nullptr, &screenArea);
 }
 
 std::vector<Point> ScreenHandler::getSupportedResolutions() const

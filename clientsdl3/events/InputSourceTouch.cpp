@@ -88,7 +88,7 @@ void InputSourceTouch::handleEventFingerMotion(const SDL_TouchFingerEvent & tfin
 
 	if (settings["video"]["cursor"].String() == "software" && state != TouchState::RELATIVE_MODE)
 	{
-		Point cursorPosition = Point(tfinger.x * screenSize.x, tfinger.y * screenSize.y) * scalingFactor;
+		Point cursorPosition = convertTouchToMouse(tfinger) * scalingFactor;
 		ENGINE->cursor().cursorMove(cursorPosition.x, cursorPosition.y);
 	}
 
@@ -168,8 +168,7 @@ void InputSourceTouch::handleEventFingerDown(const SDL_TouchFingerEvent & tfinge
 	if (settings["video"]["cursor"].String() == "software" && state != TouchState::RELATIVE_MODE)
 	{
 		int scalingFactor = ENGINE->screenHandler().getScalingFactor();
-		Point screenSize = ENGINE->screenDimensions();
-		Point cursorPosition = Point(tfinger.x * screenSize.x, tfinger.y * screenSize.y) * scalingFactor;
+		Point cursorPosition = convertTouchToMouse(tfinger) * scalingFactor;
 		ENGINE->cursor().cursorMove(cursorPosition.x, cursorPosition.y);
 	}
 
@@ -341,12 +340,13 @@ void InputSourceTouch::handleUpdate()
 
 Point InputSourceTouch::convertTouchToMouse(const SDL_TouchFingerEvent & tfinger)
 {
-	return convertTouchToMouse(tfinger.x, tfinger.y);
+	return ENGINE->screenHandler().convertWindowFractionToLogical(tfinger.x, tfinger.y);
 }
 
-Point InputSourceTouch::convertTouchToMouse(float x, float y)
+Point InputSourceTouch::convertTouchDistance(float dx, float dy)
 {
-	return Point(x * ENGINE->screenDimensions().x, y * ENGINE->screenDimensions().y);
+	const auto & screenHandler = ENGINE->screenHandler();
+	return screenHandler.convertWindowFractionToLogical(dx, dy) - screenHandler.convertWindowFractionToLogical(0, 0);
 }
 
 bool InputSourceTouch::hasTouchInputDevice() const
@@ -363,7 +363,7 @@ int InputSourceTouch::getNumTouchFingers() const
 
 void InputSourceTouch::emitPanningEvent(const SDL_TouchFingerEvent & tfinger)
 {
-	Point distance = convertTouchToMouse(-motionAccumulatedX[tfinger.fingerID], -motionAccumulatedY[tfinger.fingerID]);
+	Point distance = convertTouchDistance(-motionAccumulatedX[tfinger.fingerID], -motionAccumulatedY[tfinger.fingerID]);
 
 	ENGINE->events().dispatchGesturePanning(lastTapPosition, convertTouchToMouse(tfinger), distance);
 }

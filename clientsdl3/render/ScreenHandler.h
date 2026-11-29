@@ -69,6 +69,23 @@ class ScreenHandler final : public IScreenHandler
 	/// asynchronously, so it can differ from the window we are actually drawing into.
 	Point buffersRenderResolution;
 
+	/// Safe area of the render output the buffers were built for, see getSafeRenderArea()
+	Rect buffersSafeArea;
+
+	/// Size of the renderer's logical presentation, in upscaled logical pixels. Same as the screen
+	/// unless the game keeps clear of a part of the display, then it covers the whole render output.
+	Point presentationSize;
+
+	/// Where the screen lies within the logical presentation
+	Rect presentationArea;
+
+	/// Part of the render output, in pixels, that the display does not cover with its camera,
+	/// status bar or rounded corners. The whole output when the platform reports no safe area.
+	Rect getSafeRenderArea() const;
+
+	/// Sets up the logical presentation so that the screen fills the safe area of the render output
+	void setupPresentation(const Point & screenSize);
+
 	EUpscalingFilter upscalingFilter = EUpscalingFilter::AUTO;
 	ColorScheme colorScheme = ColorScheme::NONE;
 
@@ -173,6 +190,8 @@ public:
 	std::vector<Point> getSupportedResolutions(int displayIndex) const;
 	std::tuple<int, int> getSupportedScalingRange() const final;
 	Rect convertLogicalPointsToWindow(const Rect & input) const final;
+	Point convertWindowFractionToLogical(float x, float y) const final;
+	Point getPresentationOffset() const final;
 
 	void screenShot() const final;
 

@@ -54,6 +54,25 @@ void InputSourceMouse::convertToRenderCoordinates(SDL_Event & event)
 			SDL_ConvertEventToRenderCoordinates(GpuResources::get().renderer(), &event);
 			break;
 	}
+
+	// the screen may not start at the corner of the presentation, see getPresentationOffset()
+	Point offset = ENGINE->screenHandler().getPresentationOffset();
+	switch(event.type)
+	{
+		case SDL_EVENT_MOUSE_MOTION:
+			event.motion.x -= offset.x;
+			event.motion.y -= offset.y;
+			break;
+		case SDL_EVENT_MOUSE_BUTTON_DOWN:
+		case SDL_EVENT_MOUSE_BUTTON_UP:
+			event.button.x -= offset.x;
+			event.button.y -= offset.y;
+			break;
+		case SDL_EVENT_MOUSE_WHEEL:
+			event.wheel.mouse_x -= offset.x;
+			event.wheel.mouse_y -= offset.y;
+			break;
+	}
 }
 
 void InputSourceMouse::handleEventMouseMotion(const SDL_MouseMotionEvent & motion)

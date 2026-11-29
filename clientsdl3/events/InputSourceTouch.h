@@ -127,7 +127,7 @@ class InputSourceTouch
 	std::map<SDL_FingerID, float> motionAccumulatedY;
 
 	Point convertTouchToMouse(const SDL_TouchFingerEvent & current);
-	Point convertTouchToMouse(float x, float y);
+	Point convertTouchDistance(float dx, float dy);
 
 	void emitPanningEvent(const SDL_TouchFingerEvent & tfinger);
 	void emitPinchEvent(const SDL_TouchFingerEvent & tfinger);

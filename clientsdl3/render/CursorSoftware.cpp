@@ -31,7 +31,7 @@ void CursorSoftware::update()
 
 void CursorSoftware::render()
 {
-	Point renderPos = pos - pivot;
+	Point renderPos = pos - pivot + ENGINE->screenHandler().getPresentationOffset();
 
 	SDL_FRect destRect;
 	destRect.x = renderPos.x;

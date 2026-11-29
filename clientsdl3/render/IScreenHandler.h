@@ -75,6 +75,13 @@ public:
 	/// Converts provided rect from logical coordinates into coordinates within window, accounting for scaling and viewport
 	virtual Rect convertLogicalPointsToWindow(const Rect & input) const = 0;
 
+	/// Converts a position within the window, given as fractions of its size (as touch events report it), into logical coordinates
+	virtual Point convertWindowFractionToLogical(float x, float y) const = 0;
+
+	/// Position of the game within the render output, in upscaled logical pixels. Non-zero when the game
+	/// keeps clear of a part of the display, e.g. the camera and status bar strip of iPhone Duo
+	virtual Point getPresentationOffset() const = 0;
+
 	/// Dimensions of render output
 	virtual Point getRenderResolution() const = 0;
 
