@@ -159,6 +159,13 @@ Rect ScreenHandler::getSafeRenderArea() const
 	if(windowWidth <= 0 || windowHeight <= 0 || safeArea.w <= 0 || safeArea.h <= 0)
 		return fullArea;
 
+	// On a large display, e.g. the inner display of iPhone Duo, the camera strip only covers the
+	// edge of the side panel, so the whole display is used. A small display like Duo's outer one
+	// would hide controls under it.
+	static constexpr int largeDisplayMinimalSide = 600;
+	if(std::min(windowWidth, windowHeight) >= largeDisplayMinimalSide)
+		return fullArea;
+
 	// the safe area is in window coordinates, the render output may have more pixels (high-DPI)
 	double scaleX = static_cast<double>(renderResolution.x) / windowWidth;
 	double scaleY = static_cast<double>(renderResolution.y) / windowHeight;
