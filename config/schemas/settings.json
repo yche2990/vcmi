@@ -215,7 +215,7 @@
 				"resolution" : {
 					"type" : "object",
 					"additionalProperties" : false,
-					"required" : [ "width", "height", "scaling" ],
+					"required" : [ "width", "height", "scaling", "scalingSmallDisplay" ],
 					"properties" : {
 						"width"  :  { "type" : "number", "default" : 1280 },
 						"height" :  { "type" : "number", "default" :  720 },
