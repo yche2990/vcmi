@@ -15,7 +15,6 @@
 #import <MobileCoreServices/MobileCoreServices.h>
 #import <objc/message.h>
 #import <sys/utsname.h>
-#import <QuartzCore/CAMetalLayer.h>
 
 namespace
 {
@@ -104,6 +103,13 @@ bool isRegularWidth()
 	return isIPad();
 }
 
+// the Metal layer is looked up by name, so that this library does not have to link QuartzCore
+static bool isMetalLayer(CALayer *layer)
+{
+	Class metalLayerClass = NSClassFromString(@"CAMetalLayer");
+	return metalLayerClass != nil && [layer isKindOfClass:metalLayerClass];
+}
+
 std::string describeScreens()
 {
 	NSMutableString *result = [NSMutableString string];
@@ -129,11 +135,8 @@ std::string describeScreens()
 			for (UIView *candidate in (view ? [@[view] arrayByAddingObjectsFromArray:view.subviews] : @[]))
 			{
 				[result appendFormat:@", view %@ frame %@", NSStringFromClass(candidate.class), NSStringFromCGRect(candidate.frame)];
-				if ([candidate.layer isKindOfClass:CAMetalLayer.class])
-				{
-					CAMetalLayer *metal = (CAMetalLayer *)candidate.layer;
-					[result appendFormat:@" metal layer frame %@ drawable %@", NSStringFromCGRect(metal.frame), NSStringFromCGSize(metal.drawableSize)];
-				}
+				if (isMetalLayer(candidate.layer))
+					[result appendFormat:@" metal layer frame %@ drawable %@", NSStringFromCGRect(candidate.layer.frame), NSStringFromCGSize([[candidate.layer valueForKey:@"drawableSize"] CGSizeValue])];
 			}
 		}
 	return result.UTF8String;
@@ -171,13 +174,12 @@ void refreshWindowLayout()
 		layoutViewTree(window);
 		for (UIView *candidate in (root ? [@[root] arrayByAddingObjectsFromArray:root.subviews] : @[]))
 		{
-			if (![candidate.layer isKindOfClass:CAMetalLayer.class])
+			if (!isMetalLayer(candidate.layer))
 				continue;
-			CAMetalLayer *metal = (CAMetalLayer *)candidate.layer;
 			const CGFloat scale = candidate.contentScaleFactor;
 			const CGSize wanted = CGSizeMake(candidate.bounds.size.width * scale, candidate.bounds.size.height * scale);
-			if (!CGSizeEqualToSize(metal.drawableSize, wanted))
-				metal.drawableSize = wanted;
+			if (!CGSizeEqualToSize([[candidate.layer valueForKey:@"drawableSize"] CGSizeValue], wanted))
+				[candidate.layer setValue:[NSValue valueWithCGSize:wanted] forKey:@"drawableSize"];
 		}
 	}
 }

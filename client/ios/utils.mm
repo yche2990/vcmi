@@ -157,7 +157,7 @@ int64_t backgroundTurnsWithinTurn = 0;
 int64_t backgroundTurnsExtraUnits = 0;
 constexpr int64_t backgroundTurnUnits = 100;
 dispatch_source_t backgroundTurnsTicker = nil;
-bool backgroundBattleOwned = false; // the task was begun for an automatic battle
+bool backgroundJobOwned = false; // the task was begun for an automatic battle
 
 NSString * toNSString(const std::string & text)
 {
@@ -345,7 +345,7 @@ void endBackgroundTurns(const std::string & notificationText, bool appInBackgrou
 		{
 			wasWanted = backgroundTurnsWanted;
 			backgroundTurnsWanted = false;
-			backgroundBattleOwned = false;
+			backgroundJobOwned = false;
 			task = backgroundTurnsTask;
 			backgroundTurnsTask = nil;
 			stopBackgroundTurnsTicker();
@@ -370,7 +370,7 @@ void endBackgroundTurns(const std::string & notificationText, bool appInBackgrou
 	}
 }
 
-void beginBackgroundBattle(const std::string & title, const std::string & subtitle)
+void beginBackgroundJob(const std::string & title, const std::string & subtitle)
 {
 	@synchronized(backgroundTurnsLock)
 	{
@@ -380,15 +380,15 @@ void beginBackgroundBattle(const std::string & title, const std::string & subtit
 	beginBackgroundTurns(1, title, subtitle);
 	@synchronized(backgroundTurnsLock)
 	{
-		backgroundBattleOwned = backgroundTurnsWanted;
+		backgroundJobOwned = backgroundTurnsWanted;
 	}
 }
 
-void endBackgroundBattle(const std::string & notificationText, bool appInBackground)
+void endBackgroundJob(const std::string & notificationText, bool appInBackground)
 {
 	@synchronized(backgroundTurnsLock)
 	{
-		if(!backgroundBattleOwned)
+		if(!backgroundJobOwned)
 			return;
 	}
 	endBackgroundTurns(notificationText, appInBackground);

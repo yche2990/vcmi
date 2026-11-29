@@ -180,6 +180,7 @@ void CPlayerInterface::initGameInterface(std::shared_ptr<Environment> ENV, std::
 	adventureInt->onCurrentPlayerChanged(playerID);
 #ifdef VCMI_IOS
 	iOS_utils::logMemoryStage("map loaded, adventure map of " + playerID.toString());
+	iOS_utils::endBackgroundJob(settings["general"]["language"].String() == "chinese" ? "游戏已准备好" : "The game is ready", ENGINE->isInBackground());
 #endif
 }
 
@@ -817,7 +818,7 @@ void CPlayerInterface::battleEnd(const BattleID & battleID, const BattleResult *
 {
 	EVENT_HANDLER_CALLED_BY_CLIENT;
 #ifdef VCMI_IOS
-	iOS_utils::endBackgroundBattle(settings["general"]["language"].String() == "chinese" ? "战斗结束" : "The battle is over", ENGINE->isInBackground());
+	iOS_utils::endBackgroundJob(settings["general"]["language"].String() == "chinese" ? "战斗结束" : "The battle is over", ENGINE->isInBackground());
 #endif
 	if(isAutoFightOn || autofightingAI)
 	{

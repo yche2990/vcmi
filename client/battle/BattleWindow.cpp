@@ -66,7 +66,7 @@ namespace
 void beginAutoBattleInBackground()
 {
 	bool chinese = settings["general"]["language"].String() == "chinese";
-	iOS_utils::beginBackgroundBattle(chinese ? "自动战斗" : "Automatic battle", chinese ? "战斗进行中" : "The battle is going on");
+	iOS_utils::beginBackgroundJob(chinese ? "自动战斗" : "Automatic battle", chinese ? "战斗进行中" : "The battle is going on");
 }
 }
 #endif
@@ -820,7 +820,7 @@ void BattleWindow::bAutofightf()
 		owner.curInt->isAutoFightOn = false;
 		logGlobal->trace("Stopping the autofight...");
 #ifdef VCMI_IOS
-		iOS_utils::endBackgroundBattle("", false);
+		iOS_utils::endBackgroundJob("", false);
 #endif
 	}
 	else if(!owner.curInt->autofightingAI)

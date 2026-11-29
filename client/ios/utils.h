@@ -40,8 +40,8 @@ void updateBackgroundTurns(int finishedTurns, const std::string & subtitle);
 /// Ends the task. With a notification text, tells the player it is their turn, if the app is in the background.
 void endBackgroundTurns(const std::string & notificationText, bool appInBackground);
 
-/// The same task for an automatic battle the player started: begun only when no turns task runs
-/// already, and ended by endBackgroundBattle only if it was begun here.
-void beginBackgroundBattle(const std::string & title, const std::string & subtitle);
-void endBackgroundBattle(const std::string & notificationText, bool appInBackground);
+/// The same task for a job the player started (an automatic battle, preparing a new game): begun only
+/// when no task runs already, and ended by endBackgroundJob only if it was begun here.
+void beginBackgroundJob(const std::string & title, const std::string & subtitle);
+void endBackgroundJob(const std::string & notificationText, bool appInBackground);
 }

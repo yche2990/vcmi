@@ -72,6 +72,10 @@
 
 #include <vcmi/events/EventBus.h>
 
+#ifdef VCMI_IOS
+#include "ios/utils.h"
+#endif
+
 
 CServerHandler::~CServerHandler()
 {
@@ -655,6 +659,13 @@ void CServerHandler::sendStartGame(bool allowOnlyAI, bool verify) const
 	if(verify)
 		verifyStateBeforeStart(allowOnlyAI ? true : settings["session"]["onlyai"].Bool());
 
+#ifdef VCMI_IOS
+	// generating a random map and loading the game can go on while the player is in another app
+	{
+		const bool chinese = settings["general"]["language"].String() == "chinese";
+		iOS_utils::beginBackgroundJob(chinese ? "准备游戏" : "Preparing the game", chinese ? "生成地图、载入中" : "Generating and loading the map");
+	}
+#endif
 	// sent first, so that the server prepares the game while loading screen is constructed
 	LobbyPrepareStartGame lpsg;
 	sendLobbyPack(lpsg);
