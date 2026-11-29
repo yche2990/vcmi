@@ -162,14 +162,16 @@ API_AVAILABLE(ios(26.0)) bool registerBackgroundTurns()
 				return;
 			}
 
+			__weak BGContinuedProcessingTask * weakTask = continued;
 			continued.expirationHandler = ^{
+				BGContinuedProcessingTask * expired = weakTask;
 				@synchronized(backgroundTurnsLock)
 				{
-					if(backgroundTurnsTask == continued)
+					if(expired && backgroundTurnsTask == expired)
 						backgroundTurnsTask = nil;
 				}
 				logGlobal->info("iOS stopped running the other players' turns in the background");
-				[continued setTaskCompletedWithSuccess:NO];
+				[expired setTaskCompletedWithSuccess:NO];
 			};
 		}];
 	}
