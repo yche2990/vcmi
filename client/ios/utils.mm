@@ -121,6 +121,7 @@ int64_t backgroundTurnsWithinTurn = 0;
 int64_t backgroundTurnsExtraUnits = 0;
 constexpr int64_t backgroundTurnUnits = 100;
 dispatch_source_t backgroundTurnsTicker = nil;
+bool backgroundBattleOwned = false; // the task was begun for an automatic battle
 
 NSString * toNSString(const std::string & text)
 {
@@ -308,6 +309,7 @@ void endBackgroundTurns(const std::string & notificationText, bool appInBackgrou
 		{
 			wasWanted = backgroundTurnsWanted;
 			backgroundTurnsWanted = false;
+			backgroundBattleOwned = false;
 			task = backgroundTurnsTask;
 			backgroundTurnsTask = nil;
 			stopBackgroundTurnsTicker();
@@ -330,5 +332,29 @@ void endBackgroundTurns(const std::string & notificationText, bool appInBackgrou
 		auto * request = [UNNotificationRequest requestWithIdentifier:@"vcmi.yourTurn" content:content trigger:nil];
 		[UNUserNotificationCenter.currentNotificationCenter addNotificationRequest:request withCompletionHandler:nil];
 	}
+}
+
+void beginBackgroundBattle(const std::string & title, const std::string & subtitle)
+{
+	@synchronized(backgroundTurnsLock)
+	{
+		if(backgroundTurnsWanted)
+			return;
+	}
+	beginBackgroundTurns(1, title, subtitle);
+	@synchronized(backgroundTurnsLock)
+	{
+		backgroundBattleOwned = backgroundTurnsWanted;
+	}
+}
+
+void endBackgroundBattle(const std::string & notificationText, bool appInBackground)
+{
+	@synchronized(backgroundTurnsLock)
+	{
+		if(!backgroundBattleOwned)
+			return;
+	}
+	endBackgroundTurns(notificationText, appInBackground);
 }
 }

@@ -157,6 +157,13 @@ void GameEngine::updateFrameInBackground()
 #endif
 		if(background)
 		{
+			if(!wasDrawingSuspended)
+			{
+				// a suspended app that holds less memory is less likely to be closed by the system
+				std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+				renderHandler().trimAssetCache();
+				logGlobal->info("Asset cache trimmed on entering the background");
+			}
 			wasDrawingSuspended = true;
 			updateFrameInBackground();
 			std::this_thread::sleep_for(std::chrono::milliseconds(20));

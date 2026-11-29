@@ -10,6 +10,10 @@
 #include "StdInc.h"
 #include "CPlayerInterface.h"
 
+#ifdef VCMI_IOS
+#include "ios/utils.h"
+#endif
+
 #include <vcmi/Artifact.h>
 
 #include "Client.h"
@@ -809,6 +813,9 @@ void CPlayerInterface::activeStack(const BattleID & battleID, const CStack * sta
 void CPlayerInterface::battleEnd(const BattleID & battleID, const BattleResult *br, QuestionID questionID)
 {
 	EVENT_HANDLER_CALLED_BY_CLIENT;
+#ifdef VCMI_IOS
+	iOS_utils::endBackgroundBattle(settings["general"]["language"].String() == "chinese" ? "战斗结束" : "The battle is over", ENGINE->isInBackground());
+#endif
 	if(isAutoFightOn || autofightingAI)
 	{
 		isAutoFightOn = false;

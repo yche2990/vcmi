@@ -58,6 +58,20 @@
 #include "../../lib/mapObjects/CGTownInstance.h"
 #include "../../lib/texts/CGeneralTextHandler.h"
 
+#ifdef VCMI_IOS
+#include "../ios/utils.h"
+namespace
+{
+// an automatic battle may go on while the app is in the background, as the same task as the other players' turns
+void beginAutoBattleInBackground()
+{
+	bool chinese = settings["general"]["language"].String() == "chinese";
+	iOS_utils::beginBackgroundBattle(chinese ? "自动战斗" : "Automatic battle", chinese ? "战斗进行中" : "The battle is going on");
+}
+}
+#endif
+
+
 BattleWindow::BattleWindow(BattleInterface & Owner)
 	: owner(Owner)
 {
@@ -805,11 +819,17 @@ void BattleWindow::bAutofightf()
 		assert(owner.curInt->autofightingAI);
 		owner.curInt->isAutoFightOn = false;
 		logGlobal->trace("Stopping the autofight...");
+#ifdef VCMI_IOS
+		iOS_utils::endBackgroundBattle("", false);
+#endif
 	}
 	else if(!owner.curInt->autofightingAI)
 	{
 		owner.curInt->isAutoFightOn = true;
 		blockUI(true);
+#ifdef VCMI_IOS
+		beginAutoBattleInBackground();
+#endif
 
 		owner.curInt->prepareAutoFightingAI(owner.getBattleID(), owner.army1, owner.army2, int3(0,0,0), owner.attackingHeroInstance, owner.defendingHeroInstance, owner.getBattle()->battleGetMySide());
 		owner.requestAutofightingAIToTakeAction();
@@ -988,6 +1008,9 @@ void BattleWindow::endWithAutocombat()
 		[this]()
 		{
 			owner.curInt->isAutoFightEndBattle = true;
+#ifdef VCMI_IOS
+			beginAutoBattleInBackground();
+#endif
 			owner.curInt->prepareAutoFightingAI(owner.getBattleID(), owner.army1, owner.army2, int3(0,0,0), owner.attackingHeroInstance, owner.defendingHeroInstance, owner.getBattle()->battleGetMySide());
 
 			owner.requestAutofightingAIToTakeAction();

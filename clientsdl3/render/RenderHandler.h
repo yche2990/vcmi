@@ -79,6 +79,7 @@ public:
 
 	uint32_t getPlaceholderDrawCount() const override;
 	void reclaimEvictedAssets() override;
+	void trimAssetCache() override;
 
 	RenderHandler();
 	~RenderHandler();
