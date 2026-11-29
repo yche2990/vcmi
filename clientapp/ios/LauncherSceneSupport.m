@@ -27,9 +27,6 @@ static __weak UIWindow * qtMainWindow;
 // shown outside of a scene can't be moved into one later (UIKit asserts), so showing it is
 // postponed until the scene exists.
 static BOOL qtMainWindowWantsToBeShown;
-// see qtSafeAreaInsets()
-static IMP originalQtSafeAreaInsets;
-static UIEdgeInsets qtSafeAreaInsets(UIView * self, SEL _cmd);
 
 static id (*originalQtWindowInitWithFrame)(id, SEL, CGRect);
 static void (*originalQtWindowSetHidden)(id, SEL, BOOL);
@@ -126,8 +123,6 @@ static void logLauncherGeometry(NSString * reason)
 	if (window)
 	{
 		[text appendFormat:@"  window frame %@ hidden %d key %d safe %@\n", NSStringFromCGRect(window.frame), window.hidden, window.isKeyWindow, NSStringFromUIEdgeInsets(window.safeAreaInsets)];
-		if (originalQtSafeAreaInsets)
-			[text appendFormat:@"  safe area for Qt %@\n", NSStringFromUIEdgeInsets(qtSafeAreaInsets(window, NSSelectorFromString(@"qt_safeAreaInsets")))];
 		UIView * rootView = window.rootViewController.view;
 		[text appendFormat:@"  root view %@ frame %@\n", NSStringFromClass(rootView.class), NSStringFromCGRect(rootView.frame)];
 		for (UIView * view in rootView.subviews)
@@ -372,21 +367,6 @@ static CGRect qtApplicationFrame(UIScreen * self, SEL _cmd)
 	return ((CGRect (*)(id, SEL))originalQtApplicationFrame)(self, _cmd);
 }
 
-// Qt limits its screen's available geometry (and so the maximized launcher window) by the safe
-// area of its window. The launcher runs in landscape, where the top and bottom insets are status
-// bar and home indicator space rather than cutouts: on iPhone Duo they're reported for both displays
-// and pushed the whole launcher down. Keep only the side insets, which avoid the camera cutout.
-static UIEdgeInsets qtSafeAreaInsets(UIView * self, SEL _cmd)
-{
-	UIEdgeInsets insets = ((UIEdgeInsets (*)(id, SEL))originalQtSafeAreaInsets)(self, _cmd);
-	if (launcherActive && self == qtMainWindow)
-	{
-		insets.top = 0;
-		insets.bottom = 0;
-	}
-	return insets;
-}
-
 /// replaces the implementation of a method in this exact class, adding an override if it's inherited
 static IMP replaceMethod(Class cls, SEL selector, IMP replacement)
 {
@@ -469,9 +449,6 @@ void installLauncherSceneSupport(void)
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	originalQtWindowSetScreen = (void (*)(id, SEL, UIScreen *))replaceMethod(qtWindowClass, @selector(setScreen:), (IMP)qtWindowSetScreen);
 #pragma clang diagnostic pop
-	// Qt's own category method on UIView, overridden for Qt's window class only
-	if (class_getInstanceMethod(qtWindowClass, NSSelectorFromString(@"qt_safeAreaInsets")))
-		originalQtSafeAreaInsets = replaceMethod(qtWindowClass, NSSelectorFromString(@"qt_safeAreaInsets"), (IMP)qtSafeAreaInsets);
 	originalScreenBounds = replaceMethod(UIScreen.class, @selector(bounds), (IMP)screenBounds);
 	// Qt's own category method, so this affects only Qt
 	if (class_getInstanceMethod(UIScreen.class, NSSelectorFromString(@"qt_applicationFrame")))

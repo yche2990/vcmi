@@ -88,13 +88,7 @@ int MAIN_EXPORT main(int argc, char * argv[])
 #endif
 
 	MainWindow mainWindow;
-#ifdef VCMI_IOS
-	// with the status bar visible, some devices (e.g. iPhone Duo) keep a strip of the display
-	// for it and give the app a smaller scene; full screen hides it, like the game does
-	mainWindow.showFullScreen();
-#else
 	mainWindow.show();
-#endif
 
 #ifdef VCMI_ANDROID
 	// changing language causes window to increase size over the bounds, force it back to proper value
