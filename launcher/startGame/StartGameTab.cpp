@@ -11,6 +11,8 @@
 #include "StartGameTab.h"
 #include "ui_StartGameTab.h"
 
+#include <QScrollBar>
+
 #include "../helper.h"
 #include "../mainwindow_moc.h"
 #include "../main.h"
@@ -58,6 +60,12 @@ StartGameTab::StartGameTab(QWidget * parent)
 #elif defined(VCMI_IOS)
 	if(!iOS_utils::isRegularWidth())
 		ui->buttonGameEditor->hide();
+#endif
+
+#ifdef VCMI_MOBILE
+	// On narrow screens (e.g. a phone's cover display) keep the column with the start button
+	// wide enough for it; the other columns can scroll sideways.
+	ui->scrollArea_3->setMinimumWidth(ui->scrollAreaWidgetContents_3->minimumSizeHint().width() + 2 * ui->scrollArea_3->frameWidth() + ui->scrollArea_3->verticalScrollBar()->sizeHint().width());
 #endif
 
 	if (settings["launcher"]["trackClipboardState"].Bool())
