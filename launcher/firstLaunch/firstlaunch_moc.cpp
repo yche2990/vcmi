@@ -26,6 +26,8 @@
 #include "../demo.h"
 #include "progressoverlay.h"
 
+#include <QScrollArea>
+
 // Create and show overlay immediately
 static ProgressOverlay* createOverlayWidget(QWidget *parent, const QString &title, bool indeterminate = true)
 {
@@ -64,6 +66,18 @@ FirstLaunchView::FirstLaunchView(QWidget * parent)
 
 	Helper::enableScrollBySwiping(ui->listWidgetLanguage);
 	Helper::enableScrollBySwiping(ui->scrollAreaPresetMods);
+
+#ifdef VCMI_MOBILE
+	// Short screens (e.g. a phone's cover display) can't fit a page, so its texts overlapped.
+	// Let the pages scroll instead.
+	auto * pagesScrollArea = new QScrollArea(this);
+	pagesScrollArea->setFrameShape(QFrame::NoFrame);
+	pagesScrollArea->setWidgetResizable(true);
+	pagesScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	delete ui->verticalLayout->replaceWidget(ui->installerTabs, pagesScrollArea);
+	pagesScrollArea->setWidget(ui->installerTabs);
+	Helper::enableScrollBySwiping(pagesScrollArea);
+#endif
 
 #ifdef VCMI_MOBILE
 	// This directory is not accessible to players without rooting of their device
