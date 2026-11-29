@@ -61,7 +61,13 @@ static size_t assetCacheBudget()
 		return static_cast<size_t>(configured) * 1024 * 1024;
 
 	const size_t systemBytes = static_cast<size_t>(SDL_GetSystemRAM()) * 1024 * 1024;
+#ifdef VCMI_MOBILE
+	// A phone gives an app only part of its RAM, and a large mod collection already fills most of
+	// that, so keep fewer unused images around: they are only kept to avoid decoding them again
+	return std::clamp<size_t>(systemBytes / 64, 64u * 1024 * 1024, 128u * 1024 * 1024);
+#else
 	return std::clamp<size_t>(systemBytes / 16, 64u * 1024 * 1024, 512u * 1024 * 1024);
+#endif
 }
 
 void RenderHandler::notifyPlaceholderDrawn()
