@@ -128,6 +128,12 @@ Rect ScreenHandler::convertLogicalPointsToWindow(const Rect & input) const
 	return result;
 }
 
+// Rect's operator== isn't const, which C++20 reports as ambiguous
+static bool sameRect(const Rect & a, const Rect & b)
+{
+	return a.topLeft() == b.topLeft() && a.dimensions() == b.dimensions();
+}
+
 Point ScreenHandler::convertWindowFractionToLogical(float x, float y) const
 {
 	Point inPresentation(static_cast<int>(x * presentationSize.x), static_cast<int>(y * presentationSize.y));
@@ -174,7 +180,7 @@ void ScreenHandler::setupPresentation(const Point & screenSize)
 	presentationSize = screenSize;
 	presentationArea = Rect(Point(0, 0), screenSize);
 
-	if(safeArea == Rect(Point(0, 0), renderResolution))
+	if(sameRect(safeArea, Rect(Point(0, 0), renderResolution)))
 	{
 		SDL_SetRenderLogicalPresentation(renderer, screenSize.x, screenSize.y, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 		return;
@@ -759,7 +765,7 @@ bool ScreenHandler::onScreenResize(bool keepWindowResolution)
 	{
 		// SDL reports one window change as up to two events, so the second one asks to rebuild
 		// buffers that already match the window - doing so would only flicker
-		if (screen != nullptr && getRenderResolution() == buffersRenderResolution && getSafeRenderArea() == buffersSafeArea)
+		if (screen != nullptr && getRenderResolution() == buffersRenderResolution && sameRect(getSafeRenderArea(), buffersSafeArea))
 			return false;
 
 		// the stored resolution is the windowed one, so a fullscreen window must not overwrite it
@@ -1105,7 +1111,7 @@ void ScreenHandler::updateScreenTexture()
 	// A window change SDL applied late leaves the buffers sized for the previous window,
 	// which the renderer then letterboxes into the current one. Events alone do not catch
 	// every such case, so the size is reconciled once per frame instead.
-	if(screen != nullptr && (getRenderResolution() != buffersRenderResolution || !(getSafeRenderArea() == buffersSafeArea)))
+	if(screen != nullptr && (getRenderResolution() != buffersRenderResolution || !sameRect(getSafeRenderArea(), buffersSafeArea)))
 	{
 		ENGINE->onScreenResize(true, true);
 		return;
