@@ -171,6 +171,7 @@ public:
 	float getSharpeningStrength() const final;
 
 	int getInterfaceScalingPercentage() const final;
+	std::string getInterfaceScalingSettingName() const final;
 
 	Canvas getScreenCanvas() const final;
 

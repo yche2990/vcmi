@@ -219,7 +219,8 @@
 					"properties" : {
 						"width"  :  { "type" : "number", "default" : 1280 },
 						"height" :  { "type" : "number", "default" :  720 },
-						"scaling" : { "type" : "number", "default" :    0 }
+						"scaling" : { "type" : "number", "default" :    0 },
+						"scalingSmallDisplay" : { "type" : "number", "default" : 0, "description" : "Interface scaling on a small display, e.g. the outer display of iPhone Duo; 0 picks it automatically" }
 					}
 				},
 				"reservedWidth" : {

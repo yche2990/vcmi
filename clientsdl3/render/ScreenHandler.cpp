@@ -227,11 +227,25 @@ void ScreenHandler::setupPresentation(const Point & screenSize)
 		safeArea.x, safeArea.y, safeArea.w, safeArea.h, renderResolution.x, renderResolution.y);
 }
 
+std::string ScreenHandler::getInterfaceScalingSettingName() const
+{
+#ifdef VCMI_MOBILE
+	// same threshold as getSafeRenderArea(): below it the display is a small one, e.g. Duo's outer
+	static constexpr int largeDisplayMinimalSide = 600;
+	int windowWidth = 0;
+	int windowHeight = 0;
+	if(mainWindow != nullptr && SDL_GetWindowSize(mainWindow, &windowWidth, &windowHeight) && windowWidth > 0 && windowHeight > 0
+		&& std::min(windowWidth, windowHeight) < largeDisplayMinimalSide)
+		return "scalingSmallDisplay";
+#endif
+	return "scaling";
+}
+
 int ScreenHandler::getInterfaceScalingPercentage() const
 {
 	auto [minimalScaling, maximalScaling] = getSupportedScalingRange();
 
-	int userScaling = settings["video"]["resolution"]["scaling"].Integer();
+	int userScaling = settings["video"]["resolution"][getInterfaceScalingSettingName()].Integer();
 
 	if (userScaling == 0) // autodetection
 	{

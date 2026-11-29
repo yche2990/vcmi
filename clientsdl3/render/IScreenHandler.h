@@ -90,6 +90,10 @@ public:
 
 	virtual int getInterfaceScalingPercentage() const = 0;
 
+	/// Name of the setting in video.resolution that holds the interface scaling for the display
+	/// the game is on - a small display (e.g. the outer one of iPhone Duo) keeps its own
+	virtual std::string getInterfaceScalingSettingName() const { return "scaling"; }
+
 	virtual int getScalingFactor() const = 0;
 
 	/// True when the selected upscaling filter also applies an FSR RCAS sharpen pass

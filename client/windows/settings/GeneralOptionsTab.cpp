@@ -417,7 +417,7 @@ void GeneralOptionsTab::setGameScaling(int index)
 	int scaling = supportedScaling[index];
 
 	Settings gameRes = settings.write["video"]["resolution"];
-	gameRes["scaling"].Float() = scaling;
+	gameRes[ENGINE->screenHandler().getInterfaceScalingSettingName()].Float() = scaling;
 
 	widget<CLabel>("scalingLabel")->setText(scalingToLabelString(scaling));
 
