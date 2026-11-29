@@ -37,6 +37,10 @@
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_power.h>
 
+#ifdef VCMI_IOS
+#	include "iOS_utils.h"
+#endif
+
 InputHandler::InputHandler()
 	: enableMouse(settings["input"]["enableMouse"].Bool())
 	, enableTouch(settings["input"]["enableTouch"].Bool())
@@ -384,6 +388,13 @@ void InputHandler::preprocessEvent(const SDL_Event & ev)
 	// mode after the window exists - and SDL drops the derived pixel size event as a duplicate.
 	else if(ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || ev.type == SDL_EVENT_WINDOW_RESIZED)
 	{
+#ifdef VCMI_IOS
+		// iOS resizes the window back and forth for its app switcher snapshots while the scene is in
+		// the background. Laying the interface out for those sizes, with nothing drawn, left parts of it
+		// misplaced or black on return; the main loop checks the real size once the scene is back.
+		if(iOS_utils::isSceneInBackground())
+			return;
+#endif
 		std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
 #ifdef VCMI_MOBILE
 		ENGINE->onScreenResize(true, false);

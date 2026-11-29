@@ -51,6 +51,8 @@ bool isIPad();
 bool isRegularWidth();
 // screens and scene geometry, for logs
 std::string describeScreens();
+// whether the app's scene is in the background, where iOS does not run the GPU work it is given
+bool isSceneInBackground();
 bool isTestFlightBuild();
 }
 #pragma GCC visibility pop

@@ -122,6 +122,12 @@ std::string describeScreens()
 	return result.UTF8String;
 }
 
+bool isSceneInBackground()
+{
+	UIWindowScene *scene = applicationWindowScene();
+	return scene != nil && scene.activationState == UISceneActivationStateBackground;
+}
+
 bool isTestFlightBuild()
 {
 	// side-loaded builds may report the same receipt path without the file

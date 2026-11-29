@@ -66,6 +66,8 @@ private:
 
 	/// set while the app is in the background, e.g. on iOS while the turns of other players go on there
 	std::atomic<bool> inBackground = false;
+	/// the main loop skipped drawing, so the next frame has to redraw everything
+	bool wasDrawingSuspended = false;
 
 	void updateFrame();
 	/// game logic of a frame without drawing it, for while the app is in the background
