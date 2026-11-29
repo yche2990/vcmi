@@ -221,12 +221,23 @@ void CViewport::fitContentSize()
 		if(right  > maxX) maxX = right;
 		if(bottom > maxY) maxY = bottom;
 
-		// Ensure every child's redraw() propagates up through the viewport
-		// clipping chain instead of drawing directly to the screen canvas.
-		// Without this, hover/click state changes and animation ticks would
-		// bypass the CanvasClipRectGuard and overdraw outside the viewport.
-		child->setRedrawParent(true);
 	}
+
+	// Ensure every descendant's redraw() propagates up through the viewport
+	// clipping chain instead of drawing directly to the screen canvas.
+	// Without this, hover/click state changes, swipe scrolling of nested text
+	// boxes and animation ticks would bypass the CanvasClipRectGuard and
+	// overdraw outside the viewport. Nested widgets count too: a label inside
+	// a text box scrolled by touch redraws itself, not its parent.
+	std::function<void(CIntObject *)> routeRedraws = [&routeRedraws](CIntObject * obj)
+	{
+		for(auto * child : obj->children)
+		{
+			child->setRedrawParent(true);
+			routeRedraws(child);
+		}
+	};
+	routeRedraws(contentHolder.get());
 	contentHolder->setRedrawParent(true);
 
 	if(maxX <= 0) maxX = 1;
