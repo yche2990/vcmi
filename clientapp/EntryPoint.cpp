@@ -433,6 +433,7 @@ int main(int argc, char * argv[])
 					: "The system closed the game while it was in the background.\n\nContinue from the save made when you left?";
 				CInfoWindow::showYesNoDialog(question, {}, [resumeSave]()
 				{
+					GAME->server().loadingWithoutLobby = true;
 					GAME->server().debugStartTest(ResourcePath(resumeSave, EResType::SAVEGAME).getName(), true);
 				}, {}, PlayerColor(1));
 			}

@@ -170,6 +170,8 @@ public:
 	};
 	/// Sent once connected, kept until the server selects it, or rejects it
 	std::optional<CampaignToStart> campaignToStart;
+	/// a save is being loaded straight from the main menu (resuming after the system closed the app), with no lobby to show errors
+	bool loadingWithoutLobby = false;
 
 	ESelectionScreen screenType; // To create lobby UI only after server is setup
 	EServerMode serverMode;

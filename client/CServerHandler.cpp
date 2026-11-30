@@ -701,6 +701,7 @@ void CServerHandler::installLobbyTexts()
 
 void CServerHandler::startGameplay(std::shared_ptr<CGameState> gameState)
 {
+	loadingWithoutLobby = false;
 	if(GAME->mainmenu())
 		GAME->mainmenu()->disable();
 

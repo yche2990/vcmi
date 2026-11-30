@@ -28,6 +28,7 @@
 
 #include "CMT.h"
 #include "CServerHandler.h"
+#include "windows/InfoWindows.h"
 #include "GameChatHandler.h"
 #include "Client.h"
 #include "GameEngine.h"
@@ -278,6 +279,21 @@ void ApplyOnLobbyHandlerNetPackVisitor::visitLobbyUpdateMapInfo(LobbyUpdateMapIn
 
 void ApplyOnLobbyHandlerNetPackVisitor::visitLobbyShowMessage(LobbyShowMessage & pack)
 {
+	if(handler.loadingWithoutLobby)
+	{
+		// the save could not be loaded: tell the player and go back to the main menu, which is still open
+		handler.loadingWithoutLobby = false;
+		const std::string message = pack.message.toString(&GAME->translator());
+		handler.sendClientDisconnecting();
+		ENGINE->dispatchMainThread([message]()
+		{
+			const bool chinese = settings["general"]["language"].String() == "chinese";
+			CInfoWindow::showInfoDialog((chinese ? "无法读取这个存档：\n\n" : "This save could not be loaded:\n\n") + message, {});
+		});
+		result = false;
+		return;
+	}
+
 	// game started from command line has no lobby screen, so the error that blocks the start can not be resolved
 	if(settings["session"]["testmap"].isNull() && settings["session"]["testsave"].isNull())
 		return;
