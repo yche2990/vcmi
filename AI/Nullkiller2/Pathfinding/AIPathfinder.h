@@ -56,15 +56,6 @@ public:
 	void updateGraphs(const HeroMap<HeroRole> & heroes, uint8_t mainScanDepth, uint8_t scoutScanDepth);
 	void calculateQuickPathsWithBlocker(std::vector<AIPath> & result, const std::vector<const CGHeroInstance *> & heroes, const int3 & tile);
 
-	/// Frees what the searches of this turn allocated - on a big map that is hundreds of MB per computer player,
-	/// and every computer player keeps its own between turns
-	void releaseMemory()
-	{
-		if(storage)
-			storage->releaseMemory();
-		heroGraphs.clear();
-	}
-
 	std::shared_ptr<AINodeStorage>getStorage()
 	{
 		return storage;

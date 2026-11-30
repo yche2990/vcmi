@@ -894,7 +894,6 @@ void AIGateway::makeTurn()
 		}
 
 		endTurn();
-		nullkiller->pathfinder->releaseMemory();
 	}
 	catch (const InterruptionRequestedException &)
 	{

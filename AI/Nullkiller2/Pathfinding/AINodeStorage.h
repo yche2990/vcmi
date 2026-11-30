@@ -183,8 +183,6 @@ public:
 	AIPathNodePool(int3 sizes, size_t capacity);
 
 	bool beginGeneration();
-	/// Gives the memory of all nodes back; the next search allocates it again
-	void release();
 	AIPathNode * allocate(const int3 & tile);
 	const NodeList & get(const int3 & tile) const;
 	uint64_t nextStorageOrder(const int3 & tile, size_t offset = 0) const;
@@ -220,9 +218,6 @@ private:
 	uint8_t turnDistanceLimit[2];
 
 public:
-	/// Frees the nodes of the last search, e.g. once the turn is over; they are made again when needed
-	void releaseMemory();
-
 	/// more than 1 chain layer for each hero allows us to have more than 1 path to each tile so we can chose more optimal one.
 	AINodeStorage(Nullkiller * aiNk, const int3 & sizes);
 	~AINodeStorage() override;
