@@ -9,7 +9,6 @@
  */
 #include "StdInc.h"
 #include "CanvasImage.h"
-#include "render/TextureStats.h"
 #include "GpuResources.h"
 
 #include "CMT.h"
@@ -33,8 +32,6 @@ CanvasImage::CanvasImage(const Point & size, CanvasScalingPolicy scalingPolicy)
 
 void CanvasImage::invalidateTexture() const
 {
-	if(texture)
-		TextureStats::destroyed(texture->w, texture->h);
 	if(texture && textureGeneration == GpuResources::get().generation())
 		GpuResources::get().destroyTextureDeferred(texture);
 
@@ -50,8 +47,6 @@ bool CanvasImage::drawTexture(SDL_Renderer * renderer, const Point & pos, const 
 	{
 		invalidateTexture();
 		texture = SDL_CreateTextureFromSurface(renderer, surface);
-		if(texture)
-			TextureStats::created(texture->w, texture->h);
 
 		if(!texture)
 		{

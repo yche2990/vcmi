@@ -17,7 +17,6 @@
 #include "SDL_Extensions.h"
 
 #include "render/ColorFilter.h"
-#include "render/TextureStats.h"
 #include "render/CBitmapHandler.h"
 #include "render/CDefFile.h"
 #include "CMT.h"
@@ -162,8 +161,6 @@ void SDLImageShared::scaledDraw(SDL_Surface * where, SDL_Palette * palette, cons
 
 void SDLImageShared::dropTexture() const
 {
-	if(texture)
-		TextureStats::destroyed(texture->w, texture->h);
 
 	// destroying the renderer already destroyed everything it owned, so a stale
 	// generation means the pointer must be dropped rather than freed
@@ -198,8 +195,6 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 		SDL_SetSurfacePalette(surf, palette);
 
 	texture = SDL_CreateTextureFromSurface(renderer, surf);
-	if(texture)
-		TextureStats::created(texture->w, texture->h);
 
 	if(CSDL_Ext::getPalette(surf))
 		SDL_SetSurfacePalette(surf, originalPalette);

@@ -1043,17 +1043,14 @@ void Nullkiller::invalidatePaths()
 	pathfinderCache->invalidatePaths();
 }
 
-size_t Nullkiller::releasePathsMemory()
+void Nullkiller::releaseTurnMemory()
 {
-	return pathfinderCache->releaseMemory();
-}
+	pathfinderCache->releaseMemory();
 
-size_t Nullkiller::releaseAnalysisMemory()
-{
 	std::unique_lock lockGuard(aiStateMutex);
-	const size_t bytesFreed = pathfinder->releaseMemory() + dangerHitMap->releaseMemory();
+	pathfinder->releaseMemory();
+	dangerHitMap->releaseMemory();
 	invalidatePathfinderData();
-	return bytesFreed;
 }
 
 void Nullkiller::tracePlayerStatus(bool beginning) const

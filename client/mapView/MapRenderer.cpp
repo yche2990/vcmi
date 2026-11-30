@@ -10,7 +10,6 @@
 
 #include "StdInc.h"
 #include "MapRenderer.h"
-#include "../render/TextureStats.h"
 
 #include "IMapRendererContext.h"
 #include "mapHandler.h"
@@ -470,7 +469,6 @@ std::shared_ptr<CAnimation> MapRendererObjects::getAnimation(const AnimationPath
 
 	auto ret = ENGINE->renderHandler().loadAnimation(filename, mode);
 	animations[key] = CachedAnimation{ret, frameTime};
-	TextureStats::mapAnimations = animations.size();
 
 	if(generateMovementGroups)
 	{
@@ -696,7 +694,6 @@ void MapRendererObjects::dropUnusedAnimations()
 		}
 		++it;
 	}
-	TextureStats::mapAnimations = animations.size();
 }
 
 const MapRendererObjects::ObjectImages & MapRendererObjects::getObjectImages(IMapRendererContext & context, const CGObjectInstance * object)

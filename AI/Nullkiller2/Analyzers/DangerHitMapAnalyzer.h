@@ -80,8 +80,7 @@ public:
 	std::set<const CGObjectInstance *> getOneTurnAccessibleObjects(const CGHeroInstance * enemy) const;
 	void resetHitmap() {hitMapUpToDate = false;}
 	/// Frees the hit map; the next updateHitMap() and calculateTileOwners() fill it again
-	/// Returns the number of bytes freed
-	size_t releaseMemory();
+	void releaseMemory();
 	bool isHitMapUpToDate() const { return hitMapUpToDate; }
 	void resetTileOwners() { tileOwnersUpToDate = false; }
 	bool isTileOwnersUpToDate() const { return tileOwnersUpToDate; }

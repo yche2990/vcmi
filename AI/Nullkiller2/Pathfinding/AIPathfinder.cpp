@@ -81,12 +81,10 @@ bool AIPathfinder::calculatePathInfo(AIPath & path, const AIPathSummary & summar
 	return storage->calculatePathInfo(path, summary);
 }
 
-size_t AIPathfinder::releaseMemory()
+void AIPathfinder::releaseMemory()
 {
-	const size_t bytesFreed = storage ? storage->memoryUsage() : 0;
 	storage.reset();
 	heroGraphs.clear();
-	return bytesFreed;
 }
 
 void AIPathfinder::updatePaths(const HeroMap<HeroRole> & heroes, PathfinderSettings pathfinderSettings)

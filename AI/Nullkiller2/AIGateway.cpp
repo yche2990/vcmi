@@ -893,17 +893,10 @@ void AIGateway::makeTurn()
 				logAi->warn("Hero %s has %d MP left", h->getNameTextID(), h->movementPointsRemaining());
 		}
 
-		endTurn();
+		// before ending the turn, so that the next turn cannot start while this runs
+		nullkiller->releaseTurnMemory();
 
-		// every hero path covers the whole map (60 MB per hero on a 176x176 map with 7 levels),
-		// so keeping them between turns for every computer player adds up to gigabytes
-		const size_t bytesFreed = nullkiller->releasePathsMemory();
-		// TEMPORARY check of how much this frees
-		logAi->info("Released hero paths: %d MB", bytesFreed / (1024 * 1024));
-		// the node storage and the danger map are filled again at the start of every turn anyway
-		const size_t analysisBytesFreed = nullkiller->releaseAnalysisMemory();
-		// TEMPORARY check of how much this frees
-		logAi->info("Released pathfinder nodes and danger map: %d MB", analysisBytesFreed / (1024 * 1024));
+		endTurn();
 	}
 	catch (const InterruptionRequestedException &)
 	{

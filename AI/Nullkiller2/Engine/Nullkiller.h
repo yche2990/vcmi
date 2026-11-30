@@ -176,10 +176,10 @@ public:
 	void invalidatePathfinderData();
 	std::shared_ptr<const CPathsInfo> getPathsInfo(const CGHeroInstance * h) const;
 	void invalidatePaths();
-	/// Frees the hero paths kept between turns, returns the number of bytes freed
-	size_t releasePathsMemory();
-	/// Frees the pathfinder nodes and the danger map kept between turns, returns the number of bytes freed
-	size_t releaseAnalysisMemory();
+	/// Frees what is rebuilt at the start of every turn anyway - hero paths, pathfinder nodes and
+	/// the danger map. Each covers the whole map, so on a large map keeping them for every
+	/// computer player between its turns adds up to gigabytes.
+	void releaseTurnMemory();
 	HeroMap<HeroRole> getHeroesForPathfinding() const;
 
 private:

@@ -62,19 +62,12 @@ void PathfinderCache::invalidatePaths()
 	pathCache.clear();
 }
 
-size_t PathfinderCache::releaseMemory()
+void PathfinderCache::releaseMemory()
 {
 	std::lock_guard lock(pathCacheMutex);
-	size_t nodesFreed = 0;
-	for(const auto & paths : reusablePaths)
-		nodesFreed += paths->nodes.num_elements();
-	for(const auto & entry : pathCache)
-		nodesFreed += entry.second->nodes.num_elements();
-
 	pathCache.clear();
 	reusablePaths.clear();
 	reusablePaths.shrink_to_fit();
-	return nodesFreed * sizeof(CGPathNode);
 }
 
 std::shared_ptr<const CPathsInfo> PathfinderCache::getPathsInfo(const CGHeroInstance * h)

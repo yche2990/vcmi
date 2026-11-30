@@ -105,63 +105,11 @@ void writeMemoryLine(const char * stage)
 		os_proc_available_memory() >> 20, stage ? " <- " : "", stage ? stage : "");
 	std::fflush(memoryLogFile); // the system may end the app at any moment
 }
-
-// TEMPORARY memory check: what the memory outside of the heap is made of
-void writeMemoryBreakdown()
-{
-	size_t mallocRegions = 0, gpu = 0, images = 0, stacks = 0, anonymous = 0, rest = 0;
-	vm_address_t address = 0;
-	natural_t depth = 0;
-	for(;;)
-	{
-		vm_size_t size = 0;
-		vm_region_submap_info_data_64_t info{};
-		mach_msg_type_number_t count = VM_REGION_SUBMAP_INFO_COUNT_64;
-		if(vm_region_recurse_64(mach_task_self(), &address, &size, &depth, reinterpret_cast<vm_region_recurse_info_t>(&info), &count) != KERN_SUCCESS)
-			break;
-		if(info.is_submap)
-		{
-			++depth;
-			continue;
-		}
-		const size_t bytes = static_cast<size_t>(info.pages_dirtied + info.pages_swapped_out) * vm_page_size;
-		switch(info.user_tag)
-		{
-			case VM_MEMORY_MALLOC: case VM_MEMORY_MALLOC_SMALL: case VM_MEMORY_MALLOC_LARGE: case VM_MEMORY_MALLOC_LARGE_REUSABLE:
-			case VM_MEMORY_MALLOC_LARGE_REUSED: case VM_MEMORY_MALLOC_HUGE: case VM_MEMORY_MALLOC_TINY: case VM_MEMORY_MALLOC_NANO:
-			case VM_MEMORY_MALLOC_MEDIUM:
-				mallocRegions += bytes; break;
-			case VM_MEMORY_IOKIT: case VM_MEMORY_IOACCELERATOR: case VM_MEMORY_IOSURFACE:
-				gpu += bytes; break;
-			case VM_MEMORY_CGIMAGE: case VM_MEMORY_COREGRAPHICS: case VM_MEMORY_COREGRAPHICS_DATA: case VM_MEMORY_COREGRAPHICS_SHARED:
-			case VM_MEMORY_COREGRAPHICS_FRAMEBUFFERS: case VM_MEMORY_COREGRAPHICS_BACKINGSTORES: case VM_MEMORY_IMAGEIO: case VM_MEMORY_LAYERKIT:
-				images += bytes; break;
-			case VM_MEMORY_STACK:
-				stacks += bytes; break;
-			case 0:
-				anonymous += bytes; break;
-			default:
-				rest += bytes; break;
-		}
-		address += size;
-	}
-
-	malloc_statistics_t heap{};
-	malloc_zone_statistics(nullptr, &heap);
-
-	std::lock_guard lock(memoryLogMutex);
-	if(!memoryLogFile)
-		return;
-	std::fprintf(memoryLogFile, "         heap pages %zu MB (in use %zu MB), gpu %zu MB, system images %zu MB, stacks %zu MB, untagged %zu MB, rest %zu MB\n",
-		mallocRegions >> 20, heap.size_in_use >> 20, gpu >> 20, images >> 20, stacks >> 20, anonymous >> 20, rest >> 20);
-	std::fflush(memoryLogFile);
-}
 }
 
 void logMemoryStage(const std::string & stage)
 {
 	writeMemoryLine(stage.c_str());
-	writeMemoryBreakdown();
 }
 
 void startMemoryLogging()

@@ -46,14 +46,6 @@ void FramerateManager::framerateDelay()
 		frameTime = std::max(frameTime, Duration(std::chrono::seconds(1)) / idleFrameRate);
 		limitFrameRate = true;
 	}
-
-	// TEMPORARY check that the drop works: the rate measured over the last frames, at every switch
-	static bool wasIdle = false;
-	if(idle != wasIdle)
-	{
-		logGlobal->info("Idle frame rate %s, measured %d fps before the switch", idle ? "on" : "off", getFramerate());
-		wasIdle = idle;
-	}
 #endif
 
 	if(limitFrameRate && timeSpentBusy < frameTime)
