@@ -1048,6 +1048,14 @@ size_t Nullkiller::releasePathsMemory()
 	return pathfinderCache->releaseMemory();
 }
 
+size_t Nullkiller::releaseAnalysisMemory()
+{
+	std::unique_lock lockGuard(aiStateMutex);
+	const size_t bytesFreed = pathfinder->releaseMemory() + dangerHitMap->releaseMemory();
+	invalidatePathfinderData();
+	return bytesFreed;
+}
+
 void Nullkiller::tracePlayerStatus(bool beginning) const
 {
 #if NK2AI_TRACE_LEVEL >= 1

@@ -48,6 +48,9 @@ private:
 
 public:
 	explicit AIPathfinder(Nullkiller * aiNk);
+	/// Frees the node storage; the next updatePaths() creates it again
+	/// Returns the number of bytes freed
+	size_t releaseMemory();
 	void calculatePathInfo(std::vector<AIPath> & paths, const int3 & tile, bool includeGraph = false) const;
 	void calculatePathSummaries(std::vector<AIPathSummary> & summaries, const int3 & tile) const;
 	bool calculatePathInfo(AIPath & path, const AIPathSummary & summary) const;

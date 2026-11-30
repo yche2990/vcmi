@@ -187,6 +187,13 @@ public:
 	const NodeList & get(const int3 & tile) const;
 	uint64_t nextStorageOrder(const int3 & tile, size_t offset = 0) const;
 	uint32_t getGeneration() const { return generation; }
+	size_t memoryUsage() const
+	{
+		size_t result = tiles.capacity() * sizeof(TileNodes) + nodes.capacity() * sizeof(AIPathNode);
+		for(const auto & tile : tiles)
+			result += tile.nodes.capacity() * sizeof(AIPathNode *);
+		return result;
+	}
 };
 
 class AINodeStorage : public INodeStorage
@@ -230,6 +237,11 @@ public:
 
 	int getBucketCount() const;
 	int getBucketSize() const;
+	size_t memoryUsage() const
+	{
+		return nodes.memoryUsage() + accessibility->num_elements() * sizeof(AccessibilityInfo);
+	}
+
 	bool isCurrentNode(const AIPathNode * node) const { return node->version == nodes.getGeneration(); }
 	uint64_t nextStorageOrder(const int3 & tile, size_t offset = 0) const
 	{

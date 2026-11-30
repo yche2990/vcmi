@@ -337,6 +337,15 @@ uint64_t DangerHitMapAnalyzer::enemyCanKillOurHeroesAlongThePath(const AIPath & 
 		|| (info.maximumDanger.turn <= turn && !isSafeToVisit(path.targetHero, path.heroArmy, info.maximumDanger.danger, aiNk->settings->getSafeAttackRatio()));
 }
 
+size_t DangerHitMapAnalyzer::releaseMemory()
+{
+	const size_t bytesFreed = hitMap.num_elements() * sizeof(HitMapNode);
+	hitMap.resize(boost::extents[0][0][0]);
+	hitMapUpToDate = false;
+	tileOwnersUpToDate = false;
+	return bytesFreed;
+}
+
 const HitMapNode & DangerHitMapAnalyzer::getObjectThreat(const CGObjectInstance * obj) const
 {
 	auto tile = obj->visitablePos();

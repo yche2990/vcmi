@@ -178,6 +178,8 @@ public:
 	void invalidatePaths();
 	/// Frees the hero paths kept between turns, returns the number of bytes freed
 	size_t releasePathsMemory();
+	/// Frees the pathfinder nodes and the danger map kept between turns, returns the number of bytes freed
+	size_t releaseAnalysisMemory();
 	HeroMap<HeroRole> getHeroesForPathfinding() const;
 
 private:
