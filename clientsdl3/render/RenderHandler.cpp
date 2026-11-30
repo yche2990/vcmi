@@ -86,13 +86,6 @@ void RenderHandler::reclaimEvictedAssets()
 		asset->releaseMemory();
 }
 
-void RenderHandler::trimAssetCache()
-{
-	retainedAssets.setBudget(0);
-	retainedAssets.setBudget(assetCacheBudget());
-	reclaimEvictedAssets();
-}
-
 RenderHandler::RenderHandler()
 	:assetGenerator(std::make_unique<AssetGenerator>())
 {

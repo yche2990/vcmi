@@ -63,6 +63,4 @@ public:
 	/// Hands assets the memory cache gave up back what they can rebuild. Rendering thread only,
 	/// since freeing an image touches the same data a draw would read.
 	virtual void reclaimEvictedAssets() {}
-	/// Drops every unused asset kept for reuse and frees what the dropped ones can build again. Rendering thread only.
-	virtual void trimAssetCache() {}
 };

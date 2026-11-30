@@ -42,7 +42,6 @@
 #ifdef VCMI_IOS
 #	include "iOS_utils.h"
 #	include "ios/utils.h"
-#	include "mapView/MapViewCache.h"
 #endif
 #include "../lib/texts/CGeneralTextHandler.h"
 
@@ -159,17 +158,10 @@ void GameEngine::updateFrameInBackground()
 #endif
 		if(background)
 		{
-			if(!wasDrawingSuspended)
-			{
-				// a suspended app that holds less memory is less likely to be closed by the system
-				std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
-				renderHandler().trimAssetCache();
 #ifdef VCMI_IOS
-				MapViewCache::releaseAllCanvases();
-				screenHandler().clearReleasedLayers();
-				iOS_utils::logMemoryStage("entered the background, caches released");
+			if(!wasDrawingSuspended)
+				iOS_utils::logMemoryStage("entered the background");
 #endif
-			}
 			wasDrawingSuspended = true;
 			updateFrameInBackground();
 			std::this_thread::sleep_for(std::chrono::milliseconds(20));
