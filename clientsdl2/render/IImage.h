@@ -105,6 +105,9 @@ public:
 	virtual void setOverlayColor(const ColorRGBA & color) = 0;
 	virtual void setEffectColor(const ColorRGBA & color) = 0;
 
+	/// Frees the GPU copies of the image, keeping the decoded pixels; the next draw uploads them again
+	virtual void releaseTextures() {}
+
 	virtual ~IImage() = default;
 };
 

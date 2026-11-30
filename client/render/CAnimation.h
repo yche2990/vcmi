@@ -58,6 +58,9 @@ public:
 
 	std::shared_ptr<IImage> getImage(size_t frame, size_t group=0, bool verbose=true);
 
+	/// Frees the GPU copies of all loaded frames, keeping their pixels
+	void releaseTextures();
+
 	void exportBitmaps(const boost::filesystem::path & path) const;
 
 	//total count of frames in group (including not loaded)

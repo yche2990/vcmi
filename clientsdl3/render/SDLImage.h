@@ -95,6 +95,7 @@ public:
 	size_t bytesUsed() const override;
 	void setAsyncUpscale(bool on) override;
 	bool getAsyncUpscale() const override;
+	void releaseTextures() const override { dropTexture(); }
 
 	const SDL_Palette * getPalette() const override;
 

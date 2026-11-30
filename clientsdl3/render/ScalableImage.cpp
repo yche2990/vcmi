@@ -409,6 +409,30 @@ void ScalableImageShared::setPermanent()
 	permanent = true;
 }
 
+void ScalableImageShared::releaseTextures() const
+{
+	const auto release = [](const auto & images)
+	{
+		for(const auto & image : images)
+			if(image)
+				image->releaseTextures();
+	};
+
+	for(const ScaledImage & variant : scaled)
+	{
+		release(variant.shadow);
+		release(variant.body);
+		release(variant.overlay);
+		release(variant.bodyGrayscale);
+		release(variant.playerColored);
+	}
+}
+
+void ScalableImageInstance::releaseTextures()
+{
+	image->releaseTextures();
+}
+
 void ScalableImageShared::releaseMemory()
 {
 	if(permanent)

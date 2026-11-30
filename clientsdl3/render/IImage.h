@@ -119,6 +119,9 @@ public:
 	/// Like draw(), but onto the renderer's current target. False when there is no texture yet.
 	virtual bool drawTexture(SDL_Renderer * renderer, const Point & pos, const Rect * src, int scalingFactor) const = 0;
 
+	/// Frees the GPU copies of the image, keeping the decoded pixels; the next draw uploads them again
+	virtual void releaseTextures() {}
+
 	virtual ~IImage() = default;
 };
 
@@ -145,6 +148,9 @@ public:
 	/// When disabled upscaling needs to be done in sync (e.g. because there is no 1x base image)
 	virtual void setAsyncUpscale(bool on) = 0;
 	virtual bool getAsyncUpscale() const = 0;
+
+	/// Frees the GPU copy of the image; the next draw uploads it again
+	virtual void releaseTextures() const {}
 
 	virtual ~ISharedImage() = default;
 

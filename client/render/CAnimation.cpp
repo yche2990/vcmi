@@ -113,6 +113,14 @@ CAnimation::CAnimation(const AnimationPath & Name, std::map<size_t, std::vector 
 
 CAnimation::~CAnimation() = default;
 
+void CAnimation::releaseTextures()
+{
+	for(auto & group : images)
+		for(auto & frame : group.second)
+			if(frame.second)
+				frame.second->releaseTextures();
+}
+
 void CAnimation::duplicateImage(const size_t sourceGroup, const size_t sourceFrame, const size_t targetGroup)
 {
 	ImageLocator clone(getImageLocator(sourceFrame, sourceGroup));

@@ -464,6 +464,7 @@ std::shared_ptr<CAnimation> MapRendererObjects::getAnimation(const AnimationPath
 	if(it != animations.end())
 	{
 		it->second.lastUsed = frameTime;
+		it->second.texturesReleased = false;
 		return it->second.animation;
 	}
 
@@ -672,7 +673,8 @@ void MapRendererObjects::dropUnusedAnimations()
 {
 	// enough for everything on screen and nearby, so that scrolling around does not reload anything
 	constexpr size_t animationsAlwaysKept = 256;
-	constexpr auto unusedFor = std::chrono::seconds(10);
+	constexpr auto texturesUnusedFor = std::chrono::seconds(10);
+	constexpr auto animationUnusedFor = std::chrono::minutes(3);
 	constexpr auto cleanupInterval = std::chrono::seconds(2);
 
 	if(animations.size() <= animationsAlwaysKept || frameTime - lastAnimationsCleanup < cleanupInterval)
@@ -681,10 +683,18 @@ void MapRendererObjects::dropUnusedAnimations()
 	lastAnimationsCleanup = frameTime;
 	for(auto it = animations.begin(); it != animations.end();)
 	{
-		if(frameTime - it->second.lastUsed > unusedFor)
+		const auto unused = frameTime - it->second.lastUsed;
+		if(unused > animationUnusedFor)
+		{
 			it = animations.erase(it);
-		else
-			++it;
+			continue;
+		}
+		if(unused > texturesUnusedFor && !it->second.texturesReleased)
+		{
+			it->second.animation->releaseTextures();
+			it->second.texturesReleased = true;
+		}
+		++it;
 	}
 	TextureStats::mapAnimations = animations.size();
 }

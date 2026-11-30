@@ -117,6 +117,8 @@ public:
 	/// Estimated memory footprint, for cache accounting
 	size_t bytesUsed() const override;
 	void releaseMemory() override;
+	/// Frees the GPU copies of all variants, keeping their pixels
+	void releaseTextures() const;
 
 	/// Makes the image keep all its variants when cache drops it
 	void setPermanent();
@@ -156,5 +158,6 @@ public:
 
 	void horizontalFlip();
 	void verticalFlip();
+	void releaseTextures() override;
 };
 
