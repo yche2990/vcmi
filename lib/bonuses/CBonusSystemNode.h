@@ -62,12 +62,6 @@ private:
 	// [property key]_[value] => only for selector
 	using RequestsMap = tbb::concurrent_hash_map<std::string, std::pair<int32_t, TBonusListPtr>, HashStringCompare>;
 	mutable RequestsMap cachedRequests;
-public:
-	// TEMPORARY memory check: entries kept in the bonus caches of all nodes
-	static std::atomic<int64_t> statCachedBonuses;
-	static std::atomic<int64_t> statCachedRequests;
-	static std::atomic<int64_t> statCachedRequestBonuses;
-private:
 	mutable std::shared_mutex sync;
 
 	void getAllBonusesRec(BonusList &out) const;

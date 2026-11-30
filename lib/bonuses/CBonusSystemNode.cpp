@@ -66,11 +66,6 @@ void CBonusSystemNode::getAllBonusesRec(BonusList &out) const
 	}
 }
 
-// TEMPORARY memory check
-std::atomic<int64_t> CBonusSystemNode::statCachedBonuses = 0;
-std::atomic<int64_t> CBonusSystemNode::statCachedRequests = 0;
-std::atomic<int64_t> CBonusSystemNode::statCachedRequestBonuses = 0;
-
 TConstBonusListPtr CBonusSystemNode::getAllBonuses(const CSelector &selector, const std::string &cachingStr) const
 {
 	if (cachingEnabled)
@@ -111,13 +106,11 @@ TConstBonusListPtr CBonusSystemNode::getAllBonuses(const CSelector &selector, co
 				// Cached bonuses may be outdated - regenerate them
 				BonusList allBonuses;
 
-				statCachedBonuses -= cachedBonuses.size();
 				cachedBonuses.clear();
 
 				getAllBonusesRec(allBonuses);
 				limitBonuses(allBonuses, cachedBonuses);
 				cachedBonuses.stackBonuses();
-				statCachedBonuses += cachedBonuses.size();
 				cachedLast = nodeChanged;
 				cachedBonuses.getBonuses(*ret, selector);
 			}
@@ -129,15 +122,11 @@ TConstBonusListPtr CBonusSystemNode::getAllBonuses(const CSelector &selector, co
 			RequestsMap::accessor accessor;
 			if (cachedRequests.find(accessor, cachingStr))
 			{
-				statCachedRequestBonuses += static_cast<int64_t>(ret->size()) - static_cast<int64_t>(accessor->second.second ? accessor->second.second->size() : 0);
 				accessor->second.second = ret;
 				accessor->second.first = cachedLast;
 			}
-			else if(cachedRequests.emplace(cachingStr, std::pair<int32_t, TBonusListPtr>{ cachedLast, ret }))
-			{
-				++statCachedRequests;
-				statCachedRequestBonuses += ret->size();
-			}
+			else
+				cachedRequests.emplace(cachingStr, std::pair<int32_t, TBonusListPtr>{ cachedLast, ret });
 		}
 
 		return ret;
@@ -182,14 +171,6 @@ CBonusSystemNode::CBonusSystemNode(BonusNodeType NodeType):
 
 CBonusSystemNode::~CBonusSystemNode()
 {
-	statCachedBonuses -= cachedBonuses.size();
-	for(const auto & entry : cachedRequests)
-	{
-		--statCachedRequests;
-		if(entry.second.second)
-			statCachedRequestBonuses -= entry.second.second->size();
-	}
-
 	detachFromAll();
 
 	if(!children.empty())
