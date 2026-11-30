@@ -78,7 +78,20 @@ public:
 
 class MapRendererObjects
 {
-	std::map<std::pair<AnimationPath, EImageBlitMode>, std::shared_ptr<CAnimation>> animations;
+	struct CachedAnimation
+	{
+		std::shared_ptr<CAnimation> animation;
+		std::chrono::steady_clock::time_point lastUsed;
+	};
+
+	/// Animations of the objects drawn recently. Each one keeps the textures of all its frames, so
+	/// keeping every animation ever drawn grows without bound on a large map - one not drawn for a
+	/// while is dropped, and loaded again if it is needed later.
+	std::map<std::pair<AnimationPath, EImageBlitMode>, CachedAnimation> animations;
+	std::chrono::steady_clock::time_point frameTime;
+	std::chrono::steady_clock::time_point lastAnimationsCleanup;
+
+	void dropUnusedAnimations();
 	mutable std::map<ImagePath, std::shared_ptr<IImage>> images;
 
 	/// Everything the checksum needs to know about one object in one animation group:

@@ -462,11 +462,14 @@ std::shared_ptr<CAnimation> MapRendererObjects::getAnimation(const AnimationPath
 	auto it = animations.find(key);
 
 	if(it != animations.end())
-		return it->second;
+	{
+		it->second.lastUsed = frameTime;
+		return it->second.animation;
+	}
 
 	auto ret = ENGINE->renderHandler().loadAnimation(filename, mode);
-	animations[key] = ret;
-	++TextureStats::mapAnimations;
+	animations[key] = CachedAnimation{ret, frameTime};
+	TextureStats::mapAnimations = animations.size();
 
 	if(generateMovementGroups)
 	{
@@ -660,6 +663,30 @@ void MapRendererObjects::prepareFrame()
 {
 	checksumInfoCache.clear();
 	renderImageCache.clear();
+
+	frameTime = std::chrono::steady_clock::now();
+	dropUnusedAnimations();
+}
+
+void MapRendererObjects::dropUnusedAnimations()
+{
+	// enough for everything on screen and nearby, so that scrolling around does not reload anything
+	constexpr size_t animationsAlwaysKept = 256;
+	constexpr auto unusedFor = std::chrono::seconds(30);
+	constexpr auto cleanupInterval = std::chrono::seconds(5);
+
+	if(animations.size() <= animationsAlwaysKept || frameTime - lastAnimationsCleanup < cleanupInterval)
+		return;
+
+	lastAnimationsCleanup = frameTime;
+	for(auto it = animations.begin(); it != animations.end();)
+	{
+		if(frameTime - it->second.lastUsed > unusedFor)
+			it = animations.erase(it);
+		else
+			++it;
+	}
+	TextureStats::mapAnimations = animations.size();
 }
 
 const MapRendererObjects::ObjectImages & MapRendererObjects::getObjectImages(IMapRendererContext & context, const CGObjectInstance * object)
