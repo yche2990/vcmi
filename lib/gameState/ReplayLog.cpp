@@ -146,6 +146,12 @@ void ReplayLog::addPack(std::vector<std::byte> data)
 	if(chapters.empty())
 		return;
 
+	// how much the recording holds, logged every 16 MB - it lives in memory on both the server and the client
+	static std::atomic<size_t> recordedBytes{0};
+	const size_t before = recordedBytes.fetch_add(data.size());
+	if((before >> 24) != ((before + data.size()) >> 24))
+		logGlobal->info("Replay: recorded packs reached %d MB in this process", static_cast<int>((before + data.size()) >> 20));
+
 	chapters.back().packs.push_back(std::move(data));
 }
 

@@ -1062,6 +1062,9 @@ void onPlayerStartsTurnForBackground(const PlayerColor & player)
 void ApplyClientNetPackVisitor::visitPlayerStartsTurn(PlayerStartsTurn & pack)
 {
 	logNetwork->debug("Server gives turn to %s", pack.player.toString());
+#ifdef VCMI_IOS
+	iOS_utils::logMemoryStage("turn of " + pack.player.toString() + " starts");
+#endif
 
 #ifdef VCMI_IOS
 	onPlayerStartsTurnForBackground(pack.player);

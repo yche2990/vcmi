@@ -444,8 +444,9 @@ void CFocusable::focusGot()
 
 void CFocusable::focusLost()
 {
-	if (isActive())
-		ENGINE->input().stopTextInput();
+	// also when no longer active: on phones the focus is removed only after deactivation (window closed),
+	// and the on-screen keyboard would otherwise stay up
+	ENGINE->input().stopTextInput();
 	onFocusLost();
 }
 
@@ -457,7 +458,11 @@ CFocusable::CFocusable()
 CFocusable::~CFocusable()
 {
 	if(hasFocus())
+	{
 		inputWithFocus = nullptr;
+		if(ENGINE)
+			ENGINE->input().stopTextInput();
+	}
 
 	focusables -= this;
 }
