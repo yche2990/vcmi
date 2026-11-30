@@ -29,6 +29,9 @@
 #include "../modding/ModUtility.h"
 #include "../texts/CGeneralTextHandler.h"
 
+// TEMPORARY memory check
+std::atomic<int64_t> Bonus::LiveCounter::alive = 0;
+
 std::string Bonus::Description(const IGameInfoCallback * cb, std::optional<si32> customValue) const
 {
 	MetaString descriptionHelper = description;

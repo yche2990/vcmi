@@ -67,6 +67,16 @@ struct DLL_LINKAGE Bonus : public std::enable_shared_from_this<Bonus>, public Se
 
 	bool hidden = false;
 
+	// TEMPORARY memory check: number of Bonus objects alive
+	struct DLL_LINKAGE LiveCounter
+	{
+		static std::atomic<int64_t> alive;
+		LiveCounter() { ++alive; }
+		LiveCounter(const LiveCounter &) { ++alive; }
+		LiveCounter & operator=(const LiveCounter &) { return *this; }
+		~LiveCounter() { --alive; }
+	} liveCounter;
+
 	Bonus(BonusDuration::Type Duration, BonusType Type, BonusSource Src, si32 Val, BonusSourceID sourceID);
 	Bonus(BonusDuration::Type Duration, BonusType Type, BonusSource Src, si32 Val, BonusSourceID sourceID, BonusSubtypeID subtype);
 	Bonus(BonusDuration::Type Duration, BonusType Type, BonusSource Src, si32 Val, BonusSourceID sourceID, BonusSubtypeID subtype, BonusValueType ValType);

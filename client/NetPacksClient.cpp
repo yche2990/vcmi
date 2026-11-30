@@ -47,6 +47,8 @@
 #include "../lib/battle/BattleInfo.h"
 #include "../lib/GameConstants.h"
 #include "../lib/CPlayerState.h"
+#include "../lib/bonuses/Bonus.h"
+#include "../lib/bonuses/CBonusSystemNode.h"
 
 #ifdef VCMI_IOS
 #include "ios/utils.h"
@@ -1064,6 +1066,9 @@ void ApplyClientNetPackVisitor::visitPlayerStartsTurn(PlayerStartsTurn & pack)
 	logNetwork->debug("Server gives turn to %s", pack.player.toString());
 #ifdef VCMI_IOS
 	iOS_utils::logMemoryStage("turn of " + pack.player.toString() + " starts");
+	// TEMPORARY memory check
+	logGlobal->info("Bonus memory: %d bonus objects alive; node caches hold %d bonuses, %d requests holding %d bonuses",
+		Bonus::LiveCounter::alive.load(), CBonusSystemNode::statCachedBonuses.load(), CBonusSystemNode::statCachedRequests.load(), CBonusSystemNode::statCachedRequestBonuses.load());
 #endif
 
 #ifdef VCMI_IOS
