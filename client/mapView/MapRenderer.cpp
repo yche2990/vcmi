@@ -673,7 +673,7 @@ void MapRendererObjects::dropUnusedAnimations()
 {
 	// enough for everything on screen and nearby, so that scrolling around does not reload anything
 	constexpr size_t animationsAlwaysKept = 256;
-	constexpr auto texturesUnusedFor = std::chrono::seconds(60);
+	constexpr auto texturesUnusedFor = std::chrono::seconds(10);
 	constexpr auto animationUnusedFor = std::chrono::minutes(3);
 	constexpr auto cleanupInterval = std::chrono::seconds(2);
 
