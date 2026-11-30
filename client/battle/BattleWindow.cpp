@@ -65,8 +65,7 @@ namespace
 // an automatic battle may go on while the app is in the background, as the same task as the other players' turns
 void beginAutoBattleInBackground()
 {
-	bool chinese = settings["general"]["language"].String() == "chinese";
-	iOS_utils::beginBackgroundJob(chinese ? "自动战斗" : "Automatic battle", chinese ? "战斗进行中" : "The battle is going on");
+	iOS_utils::beginBackgroundJob(LIBRARY->generaltexth->translate("vcmi.iosBackground.autoBattle"), LIBRARY->generaltexth->translate("vcmi.iosBackground.autoBattle.detail"));
 }
 }
 #endif

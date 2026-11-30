@@ -1009,11 +1009,6 @@ namespace
 bool backgroundTurnsActive = false;
 int backgroundTurnsFinished = 0;
 
-bool chineseTexts()
-{
-	return settings["general"]["language"].String() == "chinese";
-}
-
 void onPlayerEndsTurnForBackground(const PlayerColor & player)
 {
 	if(!GAME->interface() || !GAME->interface()->cb || player != GAME->interface()->playerID)
@@ -1029,8 +1024,8 @@ void onPlayerEndsTurnForBackground(const PlayerColor & player)
 	backgroundTurnsActive = true;
 	backgroundTurnsFinished = 0;
 	iOS_utils::beginBackgroundTurns(others,
-		chineseTexts() ? "其他玩家的回合" : "Other players' turns",
-		chineseTexts() ? "等待其他玩家" : "Waiting for the other players");
+		LIBRARY->generaltexth->translate("vcmi.iosBackground.turns"),
+		LIBRARY->generaltexth->translate("vcmi.iosBackground.turns.waiting"));
 }
 
 void onPlayerStartsTurnForBackground(const PlayerColor & player)
@@ -1041,20 +1036,14 @@ void onPlayerStartsTurnForBackground(const PlayerColor & player)
 	if(GAME->interface() && player == GAME->interface()->playerID)
 	{
 		backgroundTurnsActive = false;
-		iOS_utils::endBackgroundTurns(chineseTexts() ? "轮到你了" : "It is your turn", ENGINE->isInBackground());
+		iOS_utils::endBackgroundTurns(LIBRARY->generaltexth->translate("vcmi.iosBackground.yourTurn"), ENGINE->isInBackground());
 		return;
 	}
 
 	++backgroundTurnsFinished;
-	static const std::map<std::string, std::string> chineseColours = {
-		{"red", "红"}, {"blue", "蓝"}, {"tan", "棕"}, {"green", "绿"},
-		{"orange", "橙"}, {"purple", "紫"}, {"teal", "青"}, {"pink", "粉"}
-	};
-	std::string name = player.toString();
-	if(chineseTexts() && chineseColours.count(name))
-		name = chineseColours.at(name) + "色";
-	iOS_utils::updateBackgroundTurns(backgroundTurnsFinished - 1,
-		chineseTexts() ? "玩家 " + name + " 的回合" : "Turn of player " + name);
+	std::string subtitle = LIBRARY->generaltexth->translate("vcmi.iosBackground.turns.player");
+	boost::replace_first(subtitle, "%s", LIBRARY->generaltexth->translate(TextIdentifier("core.plcolors", player.getNum()).get()));
+	iOS_utils::updateBackgroundTurns(backgroundTurnsFinished - 1, subtitle);
 }
 }
 #endif

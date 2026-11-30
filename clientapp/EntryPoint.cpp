@@ -427,10 +427,7 @@ int main(int argc, char * argv[])
 			if(!resumeSave.empty() && CResourceHandler::get()->existsResource(ResourcePath(resumeSave, EResType::SAVEGAME)))
 			{
 				playIntroVideo = false;
-				const bool chinese = settings["general"]["language"].String() == "chinese";
-				const std::string question = chinese
-					? "上次的游戏在后台时被系统关闭了。\n\n要从切出去时的存档继续吗？"
-					: "The system closed the game while it was in the background.\n\nContinue from the save made when you left?";
+				const std::string question = LIBRARY->generaltexth->translate("vcmi.iosBackground.resumeQuestion");
 				CInfoWindow::showYesNoDialog(question, {}, [resumeSave]()
 				{
 					GAME->server().loadingWithoutLobby = true;

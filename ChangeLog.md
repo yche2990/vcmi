@@ -471,7 +471,6 @@
 
 ### Other
 
-* Added support for iPhone Duo: the game and the launcher use the whole display and adapt when the phone is folded or unfolded
 * Do not allow targeting unavailable hexes with area attacks
 * Fix saving of server port number
 

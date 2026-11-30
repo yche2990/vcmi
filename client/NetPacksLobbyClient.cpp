@@ -287,8 +287,9 @@ void ApplyOnLobbyHandlerNetPackVisitor::visitLobbyShowMessage(LobbyShowMessage &
 		handler.sendClientDisconnecting();
 		ENGINE->dispatchMainThread([message]()
 		{
-			const bool chinese = settings["general"]["language"].String() == "chinese";
-			CInfoWindow::showInfoDialog((chinese ? "无法读取这个存档：\n\n" : "This save could not be loaded:\n\n") + message, {});
+			std::string text = LIBRARY->generaltexth->translate("vcmi.iosBackground.resumeFailed");
+			boost::replace_first(text, "%s", message);
+			CInfoWindow::showInfoDialog(text, {});
 		});
 		result = false;
 		return;

@@ -447,13 +447,19 @@ void holdUntil(std::function<bool()> done, std::function<void()> onDone)
 
 	const auto started = std::chrono::steady_clock::now();
 	__block void (^poll)(void);
+	// the block reaches itself through poll to schedule the next check, so poll is cleared once
+	// it is no longer needed - otherwise the block would keep itself alive
 	auto pollBlock = ^{
 		if(finished)
+		{
+			poll = nil;
 			return;
+		}
 		if(done())
 		{
 			logGlobal->info("Save finished %d ms after leaving", static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()));
 			finish(true);
+			poll = nil;
 			return;
 		}
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 200 * NSEC_PER_MSEC), dispatch_get_main_queue(), poll);
