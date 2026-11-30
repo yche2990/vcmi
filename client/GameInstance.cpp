@@ -27,6 +27,7 @@
 #include "../lib/callback/CCallback.h"
 #include "../lib/filesystem/SavegamePath.h"
 #include "../lib/texts/CGeneralTextHandler.h"
+#include "../lib/gameState/CGameState.h"
 
 #ifdef VCMI_IOS
 #include "ios/utils.h"
@@ -200,9 +201,18 @@ void GameInstance::pauseAutoSave()
 		*GAME->interface()->cb->getMapHeader(),
 		"PauseAutosave"
 	);
-	GAME->interface()->cb->save(autosavePath, false);
 #ifdef VCMI_IOS
-	if(!GAME->server().isGuest())
-		iOS_utils::rememberResumeSave(autosavePath);
+	// iOS suspends the app moments after it leaves the screen - often before a large game is written,
+	// which left a cut-off save behind. Ask for time to finish, and offer the save only once it is whole.
+	const uint32_t savesBefore = CGameState::finishedSaves;
+	const bool offerOnRelaunch = !GAME->server().isGuest();
+	GAME->interface()->cb->save(autosavePath, false);
+	iOS_utils::holdUntil([savesBefore](){ return CGameState::finishedSaves != savesBefore; }, [autosavePath, offerOnRelaunch]()
+	{
+		if(offerOnRelaunch)
+			iOS_utils::rememberResumeSave(autosavePath);
+	});
+#else
+	GAME->interface()->cb->save(autosavePath, false);
 #endif
 }

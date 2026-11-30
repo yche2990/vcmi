@@ -1861,6 +1861,8 @@ void CGameState::saveHeader(BinarySerializer & h) const
 	h & *getStartInfo();
 }
 
+std::atomic<uint32_t> CGameState::finishedSaves{0};
+
 void CGameState::saveGame(BinarySerializer & h) const
 {
 	logGlobal->info("Saving game state");

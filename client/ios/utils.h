@@ -28,6 +28,10 @@ void logMemoryStage(const std::string & stage);
 /// The save made on leaving for the background, offered again on the next launch if the system closed the app
 /// in the background meanwhile. Forgotten when the player comes back to the running game.
 void rememberResumeSave(const std::string & savePath);
+
+/// Asks iOS for time to finish work after the app left the screen: waits until done() is true (then calls onDone)
+/// or the time runs out, whichever comes first. Main thread only.
+void holdUntil(std::function<bool()> done, std::function<void()> onDone);
 void forgetResumeSave();
 /// Returns the remembered save (empty if none) and forgets it
 std::string takeResumeSave();

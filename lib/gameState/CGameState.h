@@ -65,6 +65,10 @@ public:
 
 class DLL_LINKAGE CGameState : public CNonConstInfoCallback, public Serializeable
 {
+public:
+	/// How many saves the server has finished writing; lets a mobile client know when it may be suspended
+	static std::atomic<uint32_t> finishedSaves;
+private:
 	friend class CGameStateCampaign;
 
 	std::shared_ptr<StartInfo> initialOpts; //copy of settings received from pregame (not randomized)

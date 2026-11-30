@@ -424,4 +424,41 @@ std::string takeResumeSave()
 	forgetResumeSave();
 	return savePath;
 }
+
+void holdUntil(std::function<bool()> done, std::function<void()> onDone)
+{
+	__block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+	__block bool finished = false;
+	auto finish = ^(bool completed)
+	{
+		if(finished)
+			return;
+		finished = true;
+		if(completed && onDone)
+			onDone();
+		if(task != UIBackgroundTaskInvalid)
+			[UIApplication.sharedApplication endBackgroundTask:task];
+		task = UIBackgroundTaskInvalid;
+	};
+	task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"VCMI save" expirationHandler:^{
+		logGlobal->warn("The system ended the time given for saving");
+		finish(false);
+	}];
+
+	const auto started = std::chrono::steady_clock::now();
+	__block void (^poll)(void);
+	auto pollBlock = ^{
+		if(finished)
+			return;
+		if(done())
+		{
+			logGlobal->info("Save finished %d ms after leaving", static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()));
+			finish(true);
+			return;
+		}
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 200 * NSEC_PER_MSEC), dispatch_get_main_queue(), poll);
+	};
+	poll = pollBlock;
+	dispatch_async(dispatch_get_main_queue(), poll);
+}
 }
