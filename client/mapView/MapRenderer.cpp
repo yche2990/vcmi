@@ -10,6 +10,7 @@
 
 #include "StdInc.h"
 #include "MapRenderer.h"
+#include "../render/TextureStats.h"
 
 #include "IMapRendererContext.h"
 #include "mapHandler.h"
@@ -465,6 +466,7 @@ std::shared_ptr<CAnimation> MapRendererObjects::getAnimation(const AnimationPath
 
 	auto ret = ENGINE->renderHandler().loadAnimation(filename, mode);
 	animations[key] = ret;
+	++TextureStats::mapAnimations;
 
 	if(generateMovementGroups)
 	{

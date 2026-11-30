@@ -47,6 +47,7 @@
 #include "../lib/battle/BattleInfo.h"
 #include "../lib/GameConstants.h"
 #include "../lib/CPlayerState.h"
+#include "render/TextureStats.h"
 
 #ifdef VCMI_IOS
 #include "ios/utils.h"
@@ -1064,6 +1065,9 @@ void ApplyClientNetPackVisitor::visitPlayerStartsTurn(PlayerStartsTurn & pack)
 	logNetwork->debug("Server gives turn to %s", pack.player.toString());
 #ifdef VCMI_IOS
 	iOS_utils::logMemoryStage("turn of " + pack.player.toString() + " starts");
+	// TEMPORARY memory check
+	logGlobal->info("Texture memory: %d image textures alive, %d MB; map renderer keeps %d object animations",
+		TextureStats::textures.load(), TextureStats::textureBytes.load() / (1024 * 1024), TextureStats::mapAnimations.load());
 #endif
 
 #ifdef VCMI_IOS
