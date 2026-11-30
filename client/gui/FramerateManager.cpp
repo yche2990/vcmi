@@ -40,10 +40,19 @@ void FramerateManager::framerateDelay()
 	// a few seconds without input: nothing needs a smooth picture, so save battery and heat until the next touch
 	static constexpr auto idleAfter = std::chrono::seconds(5);
 	static constexpr int idleFrameRate = 30;
-	if(Clock::now() - TimePoint(Duration(lastInputTime.load())) > idleAfter)
+	const bool idle = Clock::now() - TimePoint(Duration(lastInputTime.load())) > idleAfter;
+	if(idle)
 	{
 		frameTime = std::max(frameTime, Duration(std::chrono::seconds(1)) / idleFrameRate);
 		limitFrameRate = true;
+	}
+
+	// TEMPORARY check that the drop works: the rate measured over the last frames, at every switch
+	static bool wasIdle = false;
+	if(idle != wasIdle)
+	{
+		logGlobal->info("Idle frame rate %s, measured %d fps before the switch", idle ? "on" : "off", getFramerate());
+		wasIdle = idle;
 	}
 #endif
 
