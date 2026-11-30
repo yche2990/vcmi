@@ -87,7 +87,7 @@ class MapRendererObjects
 
 	/// Animations of the objects drawn recently. Each one keeps the textures of all its frames, so
 	/// keeping every animation ever drawn grows without bound on a large map: one not drawn for a
-	/// few seconds gives its textures back, keeping the decoded frames so that showing it again only
+	/// minute gives its textures back, keeping the decoded frames so that showing it again only
 	/// needs an upload, and one not drawn for a few minutes is dropped completely.
 	std::map<std::pair<AnimationPath, EImageBlitMode>, CachedAnimation> animations;
 	std::chrono::steady_clock::time_point frameTime;
