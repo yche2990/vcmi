@@ -70,9 +70,6 @@ private:
 	std::map<ObjectInstanceID, std::vector<HitMapInfo>> townThreats;
 
 public:
-	// TEMPORARY memory check
-	size_t memoryUsage() const { return hitMap.num_elements() * sizeof(HitMapNode); }
-
 	DangerHitMapAnalyzer(const Nullkiller * aiNk) :aiNk(aiNk) {}
 
 	void updateHitMap();
