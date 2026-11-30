@@ -33,6 +33,10 @@ public:
 	/// Invalidates and erases all existing paths from the cache
 	void invalidatePaths();
 
+	/// Frees the memory of all paths, including the ones kept for reuse
+	/// Returns the number of bytes freed
+	size_t releaseMemory();
+
 	/// Returns compute path information for requested hero
 	std::shared_ptr<const CPathsInfo> getPathsInfo(const CGHeroInstance * h);
 };

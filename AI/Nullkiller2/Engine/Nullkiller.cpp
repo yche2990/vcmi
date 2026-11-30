@@ -1043,6 +1043,11 @@ void Nullkiller::invalidatePaths()
 	pathfinderCache->invalidatePaths();
 }
 
+size_t Nullkiller::releasePathsMemory()
+{
+	return pathfinderCache->releaseMemory();
+}
+
 void Nullkiller::tracePlayerStatus(bool beginning) const
 {
 #if NK2AI_TRACE_LEVEL >= 1

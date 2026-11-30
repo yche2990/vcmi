@@ -176,6 +176,8 @@ public:
 	void invalidatePathfinderData();
 	std::shared_ptr<const CPathsInfo> getPathsInfo(const CGHeroInstance * h) const;
 	void invalidatePaths();
+	/// Frees the hero paths kept between turns, returns the number of bytes freed
+	size_t releasePathsMemory();
 	HeroMap<HeroRole> getHeroesForPathfinding() const;
 
 private:
