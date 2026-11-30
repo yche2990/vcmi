@@ -78,6 +78,14 @@ bool AIPathNodePool::beginGeneration()
 	return true;
 }
 
+void AIPathNodePool::release()
+{
+	for(auto & tile : tiles)
+		NodeList().swap(tile.nodes);
+	nodes.clear();
+	nodes.shrink_to_fit();
+}
+
 AIPathNode * AIPathNodePool::allocate(const int3 & tile)
 {
 	auto & tileNodes = getCurrentTile(tile).nodes;
@@ -146,6 +154,19 @@ AINodeStorage::AINodeStorage(Nullkiller * aiNk, const int3 & sizes)
 }
 
 AINodeStorage::~AINodeStorage() = default;
+
+void AINodeStorage::releaseMemory()
+{
+	// a new generation first, so that nothing still treats the freed nodes as the current ones
+	if(nodes.beginGeneration())
+	{
+		for(auto * info = accessibility->data(); info != accessibility->data() + accessibility->num_elements(); ++info)
+			info->generation = 0;
+	}
+	nodes.release();
+	heroChain.clear();
+	heroChain.shrink_to_fit();
+}
 
 void AINodeStorage::initialize(const PathfinderOptions & options, const IGameInfoCallback & gameInfo)
 {
