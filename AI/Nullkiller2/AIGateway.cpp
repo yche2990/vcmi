@@ -900,6 +900,7 @@ void AIGateway::makeTurn()
 		const size_t bytesFreed = nullkiller->releasePathsMemory();
 		// TEMPORARY check of how much this frees
 		logAi->info("Released hero paths: %d MB", bytesFreed / (1024 * 1024));
+		logAi->info("Kept after the turn: pathfinder %s; danger map %d MB", nullkiller->pathfinder->memoryReport(), nullkiller->dangerHitMap->memoryUsage() / (1024 * 1024));
 	}
 	catch (const InterruptionRequestedException &)
 	{

@@ -48,6 +48,11 @@ private:
 
 public:
 	explicit AIPathfinder(Nullkiller * aiNk);
+	// TEMPORARY memory check
+	std::string memoryReport() const
+	{
+		return (storage ? storage->memoryReport() : std::string("no storage")) + ", " + std::to_string(heroGraphs.size()) + " hero graphs";
+	}
 	void calculatePathInfo(std::vector<AIPath> & paths, const int3 & tile, bool includeGraph = false) const;
 	void calculatePathSummaries(std::vector<AIPathSummary> & summaries, const int3 & tile) const;
 	bool calculatePathInfo(AIPath & path, const AIPathSummary & summary) const;
