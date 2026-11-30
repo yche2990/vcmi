@@ -23,14 +23,34 @@ FramerateManager::FramerateManager(int targetFrameRate)
 	std::ranges::fill(lastFrameTimes, targetFrameTime);
 }
 
+std::atomic<FramerateManager::Clock::rep> FramerateManager::lastInputTime{0};
+
+void FramerateManager::noteInput()
+{
+	lastInputTime = Clock::now().time_since_epoch().count();
+}
+
 void FramerateManager::framerateDelay()
 {
 	Duration timeSpentBusy = Clock::now() - lastTimePoint;
 
-	if(!vsyncEnabled && timeSpentBusy < targetFrameTime)
+	Duration frameTime = targetFrameTime;
+	bool limitFrameRate = !vsyncEnabled;
+#ifdef VCMI_MOBILE
+	// a few seconds without input: nothing needs a smooth picture, so save battery and heat until the next touch
+	static constexpr auto idleAfter = std::chrono::seconds(5);
+	static constexpr int idleFrameRate = 30;
+	if(Clock::now() - TimePoint(Duration(lastInputTime.load())) > idleAfter)
+	{
+		frameTime = std::max(frameTime, Duration(std::chrono::seconds(1)) / idleFrameRate);
+		limitFrameRate = true;
+	}
+#endif
+
+	if(limitFrameRate && timeSpentBusy < frameTime)
 	{
 		// if FPS is higher than it should be, then wait some time
-		std::this_thread::sleep_for(targetFrameTime - timeSpentBusy);
+		std::this_thread::sleep_for(frameTime - timeSpentBusy);
 	}
 
 	// compute actual timeElapsed taking into account actual sleep interval

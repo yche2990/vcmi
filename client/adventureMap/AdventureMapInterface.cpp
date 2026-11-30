@@ -1095,6 +1095,11 @@ void AdventureMapInterface::onScreenResize()
 	if (widgetActive)
 		deactivate();
 
+	// keep looking at the same place - e.g. on folding or unfolding a phone - instead of jumping back to the hero
+	std::optional<int3> viewedTile;
+	if (widget && widget->getMapView())
+		viewedTile = widget->getMapView()->getCenteredTile();
+
 	widget.reset();
 	pos.x = pos.y = 0;
 	pos.w = ENGINE->screenDimensions().x;
@@ -1107,7 +1112,9 @@ void AdventureMapInterface::onScreenResize()
 	widget->getMinimap()->update();
 	widget->getInfoBar()->showSelection();
 
-	if (GAME->interface() && GAME->interface()->localState->getCurrentArmy())
+	if (viewedTile)
+		widget->getMapView()->onCenteredTile(*viewedTile);
+	else if (GAME->interface() && GAME->interface()->localState->getCurrentArmy())
 		widget->getMapView()->onCenteredObject(GAME->interface()->localState->getCurrentArmy());
 
 	adjustActiveness();

@@ -30,7 +30,13 @@ class FramerateManager
 
 	bool vsyncEnabled;
 
+	/// when the player last touched, clicked or pressed something
+	static std::atomic<Clock::rep> lastInputTime;
+
 public:
+	/// called on every input from the player; on phones the frame rate drops while there is none
+	static void noteInput();
+
 	FramerateManager(int targetFramerate);
 
 	/// must be called every frame

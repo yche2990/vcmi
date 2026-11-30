@@ -21,6 +21,7 @@
 #include "GameEngine.h"
 #include "GameEngineUser.h"
 #include "gui/CursorHandler.h"
+#include "gui/FramerateManager.h"
 #include "gui/EventDispatcher.h"
 #include "gui/MouseButton.h"
 #include "gui/WindowHandler.h"
@@ -64,6 +65,22 @@ InputHandler::~InputHandler() = default;
 
 void InputHandler::handleCurrentEvent(const SDL_Event & current)
 {
+	switch (current.type)
+	{
+		case SDL_EVENT_KEY_DOWN:
+		case SDL_EVENT_MOUSE_MOTION:
+		case SDL_EVENT_MOUSE_BUTTON_DOWN:
+		case SDL_EVENT_MOUSE_WHEEL:
+		case SDL_EVENT_FINGER_DOWN:
+		case SDL_EVENT_FINGER_MOTION:
+		case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+		case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+			FramerateManager::noteInput();
+			break;
+		default:
+			break;
+	}
+
 	switch (current.type)
 	{
 		case SDL_EVENT_KEY_DOWN:

@@ -249,6 +249,13 @@ void MapView::onCenteredTile(const int3 & tile)
 	controller->setViewCenter(tile);
 }
 
+int3 MapView::getCenteredTile() const
+{
+	const Point tileSize = model->getSingleTileSize();
+	const Point center = model->getMapViewCenter();
+	return int3(center.x / std::max(1, tileSize.x), center.y / std::max(1, tileSize.y), model->getLevel());
+}
+
 void MapView::onCenteredObject(const CGObjectInstance * target)
 {
 	controller->setViewCenter(target->getSightCenter());

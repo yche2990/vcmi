@@ -83,6 +83,9 @@ public:
 	/// Moves current view to specified tile
 	void onCenteredTile(const int3 & tile);
 
+	/// Tile at the centre of the current view
+	int3 getCenteredTile() const;
+
 	/// Moves current view to specified object
 	void onCenteredObject(const CGObjectInstance * target);
 
