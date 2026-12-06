@@ -357,13 +357,44 @@ void BoatInstanceConstructor::initTypeData(LibraryLoadContext & context, const J
 	else
 		logMod->error("Unknown layer %s found in boat!", input["layer"].String());
 
+	cost.resolveFromJson(input["cost"], context.resolver);
+
 	onboardAssaultAllowed = input["onboardAssaultAllowed"].Bool();
 	onboardVisitAllowed = input["onboardVisitAllowed"].Bool();
 	actualAnimation = AnimationPath::fromJson(input["actualAnimation"]);
+	previewAnimation = AnimationPath::fromJson(input["previewAnimation"]);
+	previewBackground = ImagePath::fromJson(input["previewBackground"]);
 	overlayAnimation = AnimationPath::fromJson(input["overlayAnimation"]);
 	for(int i = 0; i < flagAnimations.size() && i < input["flagAnimations"].Vector().size(); ++i)
 		flagAnimations[i] = AnimationPath::fromJson(input["flagAnimations"].Vector()[i]);
 	bonuses = JsonRandom::loadBonuses(input["bonuses"], context);
+
+	auto loadTextID = [&](const std::string & key) -> std::string
+	{
+		const std::string text = input[key].String();
+		if(!text.empty() && text.front() == '@')
+			return text.substr(1);
+
+		const std::string textID = TextIdentifier(getBaseTextID(), key).get();
+		context.lib.generaltexth->registerString(input.getModScope(), textID, input[key]);
+		return textID;
+	};
+
+	if(!input["name"].isNull())
+		nameTextID = loadTextID("name");
+	dialogTitleTextID = loadTextID("dialogTitle");
+	buildButtonTooltipTextID = loadTextID("buildButtonTooltip");
+	cancelButtonTooltipTextID = loadTextID("cancelButtonTooltip");
+}
+
+bool BoatInstanceConstructor::hasNameTextID() const
+{
+	return !nameTextID.empty();
+}
+
+std::string BoatInstanceConstructor::getNameTextID() const
+{
+	return nameTextID;
 }
 
 void BoatInstanceConstructor::initializeObject(CGBoat * boat) const
@@ -380,10 +411,40 @@ void BoatInstanceConstructor::initializeObject(CGBoat * boat) const
 
 AnimationPath BoatInstanceConstructor::getBoatAnimationName() const
 {
-	return actualAnimation;
+	return previewAnimation.empty() ? actualAnimation : previewAnimation;
+}
+
+size_t BoatInstanceConstructor::getBoatAnimationGroup() const
+{
+	return previewAnimation.empty() ? 7 : 0;
+}
+
+ImagePath BoatInstanceConstructor::getShipyardPreviewBackground() const
+{
+	return previewBackground;
+}
+
+const ResourceSet & BoatInstanceConstructor::getBoatCost() const
+{
+	return cost;
 }
 
 EPathfindingLayer BoatInstanceConstructor::getLayer() const
 {
 	return layer;
+}
+
+std::string BoatInstanceConstructor::getShipyardDialogTitleTextID() const
+{
+	return dialogTitleTextID;
+}
+
+std::string BoatInstanceConstructor::getShipyardBuildButtonTooltipTextID() const
+{
+	return buildButtonTooltipTextID;
+}
+
+std::string BoatInstanceConstructor::getShipyardCancelButtonTooltipTextID() const
+{
+	return cancelButtonTooltipTextID;
 }

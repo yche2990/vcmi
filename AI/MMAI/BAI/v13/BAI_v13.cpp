@@ -13,6 +13,7 @@
 #include "battle/BattleAction.h"
 #include "battle/BattleStateInfoForRetreat.h"
 #include "battle/CBattleInfoEssentials.h"
+#include "battle/actions/BattleActionType.h"
 #include "callback/CBattleCallback.h"
 
 #include "BAI/v13/BAI_v13.h"
@@ -459,7 +460,7 @@ std::shared_ptr<BattleAction> BAI::buildBattleAction()
 				ASSERT(nbh.isAvailable(), "mask allowed attack to an unavailable hex #" + std::to_string(nbh.toInt()));
 				const auto * estack = battle->battleGetStackByPos(nbh);
 				ASSERT(estack != nullptr, "no enemy stack for melee attack");
-				res = std::make_shared<BattleAction>(BattleAction::makeMeleeAttack(acstack, nbh, bhex));
+				res = std::make_shared<BattleAction>(BattleActionType::makeAutomaticAttack(*battle, *acstack, nbh, bhex));
 			}
 			break;
 			case HexAction::AMOVE_2TR:
@@ -476,7 +477,7 @@ std::shared_ptr<BattleAction> BAI::buildBattleAction()
 				ASSERT(nbh.isAvailable(), "mask allowed attack to an unavailable hex #" + std::to_string(nbh.toInt()));
 				const auto * estack = battle->battleGetStackByPos(nbh);
 				ASSERT(estack != nullptr, "no enemy stack for melee attack");
-				res = std::make_shared<BattleAction>(BattleAction::makeMeleeAttack(acstack, nbh, bhex));
+				res = std::make_shared<BattleAction>(BattleActionType::makeAutomaticAttack(*battle, *acstack, nbh, bhex));
 			}
 			break;
 			default:
