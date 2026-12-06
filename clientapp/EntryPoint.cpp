@@ -48,6 +48,7 @@
 
 #ifdef VCMI_IOS
 #include "../client/ios/utils.h"
+#include "../client/windows/InfoWindows.h"
 #endif
 #include <vstd/StringUtils.h>
 
