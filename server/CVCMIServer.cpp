@@ -93,9 +93,6 @@ CVCMIServer::CVCMIServer(uint16_t port, bool runByClient, std::unique_ptr<IServe
 	logNetwork->trace("CVCMIServer created! UUID: %s", uuid);
 
 	networkHandler = INetworkHandler::createHandler();
-
-	if(state == EServerState::LOBBY)
-		startDiscoveryListener();
 }
 
 CVCMIServer::~CVCMIServer()
@@ -126,6 +123,8 @@ uint16_t CVCMIServer::startAcceptingIncomingConnections(bool listenForConnection
 	{
 		auto srvport = networkServer->start(port);
 		logNetwork->info("Listening for connections at port %d", srvport);
+		if(state == EServerState::LOBBY)
+			startDiscoveryListener();
 		return srvport;
 	}
 	else
@@ -185,11 +184,9 @@ void CVCMIServer::startDiscoveryListener()
 
 void CVCMIServer::stopDiscoveryListener()
 {
+	// the listener is kept, setState restarts it when the server returns to the lobby
 	if(discoveryListener)
-	{
 		discoveryListener->stop();
-		discoveryListener.reset();
-	}
 }
 
 EServerState CVCMIServer::getState() const
@@ -1357,11 +1354,22 @@ bool CVCMIServer::hasBothPlayersAtSameConnection(PlayerColor left, PlayerColor r
 
 void CVCMIServer::applyPack(CPackForClient & pack)
 {
+	applyPackAfter(pack, [](){});
+}
+
+void CVCMIServer::applyPackAfter(CPackForClient & pack, const std::function<void()> & taskBeforeApply)
+{
 	logNetwork->trace("\tSending to all clients: %s", typeid(pack).name());
 	for (const auto & c : activeConnections)
 		c->sendPack(pack);
+	taskBeforeApply();
 	gh->gs->apply(pack);
 	logNetwork->trace("\tApplied on gameState(): %s", typeid(pack).name());
+}
+
+bool CVCMIServer::canSaveGame() const
+{
+	return true;
 }
 
 void CVCMIServer::sendPack(CPackForClient & pack, GameConnectionID connectionID)

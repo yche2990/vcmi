@@ -56,6 +56,9 @@ set(test_SRCS
 
 		json/JsonTests.cpp
 
+		launcher/DataMigrationTest.cpp
+		../launcher/firstLaunch/datamigration.cpp
+
 		serializer/BattleActionSerializationTest.cpp
 		serializer/SaveFileTest.cpp
 
@@ -93,6 +96,7 @@ set(test_SRCS
 		rmg/CRmgTemplateTest.cpp
 		rmg/MonsterJoiningOptionsTest.cpp
 		rmg/ObjectConfigTest.cpp
+		rmg/DwellingCandidatesTest.cpp
 		rmg/SeerHutTreasuresTest.cpp
 		rmg/ModificatorSchedulerTest.cpp
 		rmg/TreasurePlacerTest.cpp
@@ -274,6 +278,7 @@ if(ENABLE_NULLKILLER2_AI)
 		nullkiller2/Pathfinding/AdventureCastActionTest.cpp
 		nullkiller2/Pathfinding/ArmyLossTest.cpp
 		nullkiller2/Pathfinding/DimensionDoorActionTest.cpp
+		nullkiller2/Pathfinding/GuardedObjectTest.cpp
 		nullkiller2/Pathfinding/QuestActionTest.cpp
 	)
 

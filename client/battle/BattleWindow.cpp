@@ -815,7 +815,6 @@ void BattleWindow::bAutofightf()
 	//Stop auto-fight mode
 	if(owner.curInt->isAutoFightOn)
 	{
-		assert(owner.curInt->autofightingAI);
 		owner.curInt->isAutoFightOn = false;
 		logGlobal->trace("Stopping the autofight...");
 #ifdef VCMI_IOS
@@ -824,14 +823,11 @@ void BattleWindow::bAutofightf()
 	}
 	else if(!owner.curInt->autofightingAI)
 	{
-		owner.curInt->isAutoFightOn = true;
 		blockUI(true);
 #ifdef VCMI_IOS
 		beginAutoBattleInBackground();
 #endif
-
-		owner.curInt->prepareAutoFightingAI(owner.getBattleID(), owner.army1, owner.army2, int3(0,0,0), owner.attackingHeroInstance, owner.defendingHeroInstance, owner.getBattle()->battleGetMySide());
-		owner.requestAutofightingAIToTakeAction();
+		owner.startAutofighting();
 	}
 }
 
@@ -1010,9 +1006,7 @@ void BattleWindow::endWithAutocombat()
 #ifdef VCMI_IOS
 			beginAutoBattleInBackground();
 #endif
-			owner.curInt->prepareAutoFightingAI(owner.getBattleID(), owner.army1, owner.army2, int3(0,0,0), owner.attackingHeroInstance, owner.defendingHeroInstance, owner.getBattle()->battleGetMySide());
-
-			owner.requestAutofightingAIToTakeAction();
+			owner.startAutofighting();
 
 			close();
 

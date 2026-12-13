@@ -16,6 +16,7 @@
 #include "PathfinderOptions.h"
 
 #include "../mapObjects/CGHeroInstance.h"
+#include "../mapObjects/CGTownInstance.h"
 #include "../mapObjects/MiscObjects.h"
 #include "../mapObjects/Quest.h"
 #include "../mapping/TerrainTile.h"
@@ -226,7 +227,13 @@ void MovementAfterDestinationRule::process(
 
 	if(blocker == BlockingReason::DESTINATION_GUARDED && destination.action == EPathNodeAction::BATTLE)
 	{
-		return; // allow bypass guarded tile but only in direction of guard, a bit UI related thing
+		// guards are fought on entering this tile, but a path to them can not lead through an object the hero would stop at, e.g. a windmill or a foreign garrison
+		const bool heroStopsAtObject = destination.nodeObject
+			&& destination.isNodeObjectVisitable()
+			&& !destination.nodeObject->passableFor(pathfinderHelper->hero);
+
+		if(!heroStopsAtObject)
+			return; // allow bypass guarded tile but only in direction of guard, a bit UI related thing
 	}
 
 	destination.blocked = blocker != BlockingReason::NONE;
@@ -250,14 +257,21 @@ PathfinderBlockingRule::BlockingReason MovementAfterDestinationRule::getBlocking
 		const auto * objTeleport = dynamic_cast<const CGTeleport *>(destination.nodeObject);
 		if(pathfinderHelper->isAllowedTeleportEntrance(objTeleport))
 		{
-			/// For now we'll always allow transit over teleporters
-			/// Transit over whirlpools only allowed when hero is protected
+			/// Teleporter tile has to be expanded so that its exits are reached
 			return BlockingReason::NONE;
 		}
 		else if(destination.nodeObject->ID == Obj::GARRISON
 			|| destination.nodeObject->ID == Obj::GARRISON2)
 		{
 			/// Transit via unguarded garrisons is always possible
+			return BlockingReason::NONE;
+		}
+		else if(const auto * town = dynamic_cast<const CGTownInstance *>(destination.nodeObject);
+			town && pathfinderHelper->options.useCastleGate
+			&& destination.objectRelations != PlayerRelations::ENEMIES
+			&& town->hasBuilt(BuildingSubID::CASTLE_GATE))
+		{
+			/// Hero that entered a town can continue through its castle gate
 			return BlockingReason::NONE;
 		}
 		else if(const auto * source = destination.nodeObject->asQuestSource();

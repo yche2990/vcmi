@@ -298,7 +298,7 @@ void CServerHandler::startLocalServerAndConnect(bool connectToLobby)
 		si->difficulty = settings["general"]["lastDifficulty"].Integer();
 
 	logNetwork->trace("\tStarting local server");
-	serverRunner->start(loadMode == ELoadMode::MULTI, connectToLobby, si);
+	serverRunner->start(loadMode == ELoadMode::MULTI && !hotseatMode, connectToLobby, si);
 	logNetwork->trace("\tConnecting to local server");
 	connectToServer(getLocalHostname(), getLocalPort());
 	logNetwork->trace("\tWaiting for connection");
@@ -343,6 +343,15 @@ void CServerHandler::onConnectionFailed(const std::string & errorMessage)
 	{
 		// remote server refused connection - show error message
 		setState(EClientState::NONE);
+
+		if(settings["session"]["headless"].Bool())
+		{
+			// headless client has no windows and only waits for the network thread, so ending the thread exits the client
+			logNetwork->error("Cannot connect to server: %s", errorMessage);
+			stopNetwork();
+			return;
+		}
+
 		CInfoWindow::showInfoDialog(LIBRARY->generaltexth->translate("vcmi.mainMenu.serverConnectionFailed"), {});
 	}
 }
