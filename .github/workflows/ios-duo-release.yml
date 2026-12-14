@@ -18,6 +18,10 @@ on:
         description: 'branch with the iPhone Duo changes'
         required: false
         default: 'iphone-duo'
+      release_tag:
+        description: 'tag/release name for the build; default duo-<upstream_ref>. The release script passes duo-<ref>-<duo branch head> so that a changed branch is built again'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -27,7 +31,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: ios-duo-release-${{ inputs.upstream_ref }}
+  group: ios-duo-release-${{ inputs.upstream_ref }}-${{ inputs.release_tag }}
   cancel-in-progress: false
 
 jobs:
@@ -37,14 +41,16 @@ jobs:
       PRESET: ios-release-conan
       BUILD_DIR: ${{ github.workspace }}/out/build/ios-release-conan
       UPSTREAM_REF: ${{ inputs.upstream_ref }}
+      RELEASE_TAG: ${{ inputs.release_tag != '' && inputs.release_tag || format('duo-{0}', inputs.upstream_ref) }}
       GH_TOKEN: ${{ github.token }}
 
     steps:
     - name: Check the input
       run: |
         if ! [[ "$UPSTREAM_REF" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$ ]]; then echo "upstream_ref must be a commit hash or a tag"; exit 1; fi
-        if gh release view "duo-$UPSTREAM_REF" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-          echo "release duo-$UPSTREAM_REF already exists - nothing to do"; echo "SKIP=1" >> $GITHUB_ENV
+        if ! [[ "$RELEASE_TAG" =~ ^duo-[0-9A-Za-z._-]{1,80}$ ]]; then echo "release_tag must look like duo-<...>"; exit 1; fi
+        if gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          echo "release $RELEASE_TAG already exists - nothing to do"; echo "SKIP=1" >> $GITHUB_ENV
         fi
 
     - name: Checkout the iPhone Duo branch
@@ -144,9 +150,9 @@ jobs:
     - name: Publish the release duo-<hash>
       if: env.SKIP != '1'
       run: |
-        git tag -f "duo-$UPSTREAM_REF"
-        git push -f origin "refs/tags/duo-$UPSTREAM_REF"
-        gh release create "duo-$UPSTREAM_REF" "$BUILD_DIR/$VCMI_PACKAGE_FILE_NAME.ipa" \
+        git tag -f "$RELEASE_TAG"
+        git push -f origin "refs/tags/$RELEASE_TAG"
+        gh release create "$RELEASE_TAG" "$BUILD_DIR/$VCMI_PACKAGE_FILE_NAME.ipa" \
           -R "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-          --title "iPhone Duo build on vcmi $UPSTREAM_REF" \
-          --notes "Branch ${{ inputs.duo_branch }} merged onto vcmi/vcmi $UPSTREAM_REF. Unsigned (ad-hoc); install with AltStore/SideStore."
+          --title "iPhone Duo build on vcmi $UPSTREAM_REF (${{ inputs.duo_branch }})" \
+          --notes "Branch ${{ inputs.duo_branch }} merged onto vcmi/vcmi $UPSTREAM_REF. Unsigned (ad-hoc); install with Sideloadly (automatic bundle ID) + GetMoreRam, or AltStore."
