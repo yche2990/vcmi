@@ -265,6 +265,14 @@ API_AVAILABLE(ios(26.0)) bool registerBackgroundTurns()
 		logGlobal->warn("Cannot register the background turns task: %s", exception.reason.UTF8String ?: "");
 		backgroundTurnsRegistered = false;
 	}
+	if(!backgroundTurnsRegistered)
+	{
+		// most often the sideloading tool changed the bundle id, so the identifier is no longer covered by BGTaskSchedulerPermittedIdentifiers
+		NSArray * permitted = [NSBundle.mainBundle objectForInfoDictionaryKey:@"BGTaskSchedulerPermittedIdentifiers"];
+		logGlobal->warn("iOS refused to register the background turns task %s (bundle id %s, permitted identifiers %s)",
+			backgroundTurnsIdentifier().UTF8String ?: "", NSBundle.mainBundle.bundleIdentifier.UTF8String ?: "",
+			[permitted componentsJoinedByString:@", "].UTF8String ?: "none");
+	}
 	return backgroundTurnsRegistered;
 }
 }
