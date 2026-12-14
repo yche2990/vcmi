@@ -5,6 +5,8 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).*</string>
+		<!-- the bundle id Sideloadly gives this app for Yu's Apple ID: iOS wants the permitted prefix to be the bundle id itself -->
+		<string>eu.vcmi.vcmiclient.3XARGJBUDT.*</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
