@@ -284,6 +284,14 @@ bool BattleProcessor::checkBattleStateChanges(const CBattleInfoCallback & battle
 		return true;
 	}
 
+	// battle tests: a limit is reached - also when only units acting automatically are left and the server
+	// keeps starting new rounds without ever asking a player for an action
+	if (stopCondition && stopCondition(battle))
+	{
+		setBattleResult(battle, EBattleResult::NORMAL, BattleSide::NONE);
+		return true;
+	}
+
 	return false;
 }
 
@@ -402,10 +410,23 @@ void BattleProcessor::setBattleResult(const CBattleInfoCallback & battle, EBattl
 	const BattleID battleID = battle.getBattle()->getBattleID();
 
 	resultProcessor->setBattleResult(battle, resultType, victoriusSide);
-	resultProcessor->endBattle(battle);
+	if(resultInterceptor)
+		resultInterceptor(battleID, resultType, victoriusSide);
+	else
+		resultProcessor->endBattle(battle);
 
 	// No event dispatch is valid after battle removal.
 	actionsProcessor->forgetPendingEvents(battleID);
+}
+
+void BattleProcessor::discardBattle(const BattleID & battleID)
+{
+	resultProcessor->battleCancelled(battleID);
+	actionsProcessor->forgetPendingEvents(battleID);
+
+	BattleCancelled cancelled;
+	cancelled.battleID = battleID;
+	gameHandler->sendAndApply(cancelled);
 }
 
 bool BattleProcessor::makeAutomaticBattleAction(const CBattleInfoCallback & battle, const BattleAction &ba)

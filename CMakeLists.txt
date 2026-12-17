@@ -841,7 +841,7 @@ endif()
 
 add_subdirectory(lib)
 
-if (ENABLE_CLIENT OR ENABLE_TEST)
+if (ENABLE_CLIENT OR ENABLE_TEST OR ENABLE_SERVER)
 	add_subdirectory_with_folder("AI" AI)
 endif()
 

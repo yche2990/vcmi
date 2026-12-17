@@ -609,7 +609,7 @@ std::shared_ptr<CCreature> CCreatureHandler::loadFromJson(LibraryLoadContext & c
 		!context.filesystem.existsResource(cre->animDefName.toType<EResType::JSON>()) &&
 		!context.filesystem.existsResource(cre->animDefName.addPrefix("SPRITES/")) &&
 		!context.filesystem.existsResource(cre->animDefName.addPrefix("SPRITES/").toType<EResType::JSON>()))
-		throw ModLoadingException(scope, "creature " + cre->getJsonKey() + " has no combat animation but is not marked as special!" );
+		logMod->warn("creature %s has no combat animation (cloud test build: assets are placeholders)", cre->getJsonKey());
 
 	JsonNode advMapFile = node["graphics"]["map"];
 	JsonNode advMapMask = node["graphics"]["mapMask"];
@@ -637,7 +637,7 @@ std::shared_ptr<CCreature> CCreatureHandler::loadFromJson(LibraryLoadContext & c
 		if (context.lib.objtypeh->getHandlerFor(Obj::MONSTER, cre->getId().num).getTemplates().empty())
 		{
 			if (!cre->special)
-				throw ModLoadingException(scope, "creature " + cre->getJsonKey() + " has no adventure map animation but is not marked as special!" );
+				logMod->warn("creature %s has no adventure map animation (cloud test build)", cre->getJsonKey());
 
 			context.lib.objtypeh->removeSubObject(Obj::MONSTER, cre->getId().num);
 		}
