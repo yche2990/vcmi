@@ -237,6 +237,7 @@ public:
 	bool hasBothPlayersAtSameConnection(PlayerColor left, PlayerColor right) const override { return true; }
 	void applyPack(CPackForClient & pack) override;
 	void sendPack(CPackForClient & pack, GameConnectionID connectionID) override {}
+	bool canSaveGame() const override { return false; }
 
 	std::optional<BattleAction> makeSurrenderRetreatDecision(PlayerColor player, const BattleID & battleID, const BattleStateInfoForRetreat & battleState) override { return std::nullopt; }
 	int sendRequest(const CPackForServer & request, PlayerColor player, bool waitTillRealize) override;
